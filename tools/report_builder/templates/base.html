@@ -1,10 +1,12 @@
+{% load inline_static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Security Assessment Report - {{ report_type|title }}</title>
-    <link rel="stylesheet" href="assets/style.css">
+    <!-- <link rel="stylesheet" href="assets/style.css"> -->
+     {{ inline_styles('assets/style.css') }}
 </head>
 <body>
     <div class="container">
@@ -15,7 +17,7 @@
                 <p><strong>Generated:</strong> {{ generated_at }}</p>
                 {% if data.scan_metadata %}
                 <p><strong>Target:</strong> {{ data.scan_metadata.target }}</p>
-                <p><strong>Scan Duration:</strong> {{ "%.2f"|format(data.scan_metadata.duration) }} seconds</p>
+                <p><strong>Scan Duration:</strong> {{ "%.2f"|format(data.scan_metadata.duration or 0) }} seconds</p>
                 {% endif %}
             </div>
         </header>
@@ -93,9 +95,9 @@
                     <tr>
                         <td><span class="badge {{ finding.severity }}">{{ finding.severity|upper }}</span></td>
                         <td>{{ finding.title }}</td>
-                        <td>{{ finding.target or 'N/A' }}</td>
-                        <td>{{ finding.port or 'N/A' }}</td>
-                        <td>{{ finding.description[:200] }}</td>
+                        <td>{{ finding.target|default:'N/A' }}</td>
+                        <td>{{ finding.port|default:'N/A' }}</td>
+                        <td>{{ (finding.description or '')[:200] }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -25,7 +25,7 @@ class ReportGenerator:
     def __init__(self, output_dir=None, template_dir=None):
         """
         Initialize report generator.
-        
+
         Args:
             output_dir: Directory for generated reports
             template_dir: Directory containing HTML templates
@@ -33,32 +33,27 @@ class ReportGenerator:
         self.fm = FileManager()
         self.logger = get_logger("report_builder")
         self.notifier = Notifier()
-        
-        # Set directories
+
         if output_dir:
             self.output_dir = output_dir
         else:
             self.output_dir = os.path.join(os.getcwd(), "reports")
-        
+
         if template_dir:
             self.template_dir = template_dir
         else:
             self.template_dir = os.path.join(
                 os.path.dirname(__file__), "templates"
             )
-        
+
         # Ensure output directories exist
         for subdir in ['html', 'pdf', 'csv', 'txt', 'json']:
             self.fm.ensure_dir(os.path.join(self.output_dir, subdir))
 
-                # Copy template assets next to the generated HTML so that
-        # <link rel="stylesheet" href="assets/style.css"> resolves.
-        src_assets = os.path.join(self.template_dir, "assets")
-        if os.path.isdir(src_assets):
-            dst_assets = os.path.join(self.output_dir, "html", "assets")
-            if os.path.isdir(dst_assets):
-                shutil.rmtree(dst_assets)
-            shutil.copytree(src_assets, dst_assets)
+        # Note: stylesheet is inlined into each HTML report; no assets
+        # directory is copied.  If non-CSS assets (images, fonts) are ever
+        # added, copy them to output_dir/html/assets here.
+        self._css_cache = None
     
     def generate_report(self, data, report_type='full', formats=None, 
                        report_name=None):
@@ -427,6 +422,19 @@ class ReportGenerator:
                 keep_trailing_newline=True,
             )
 
+            from markupsafe import Markup   # pip install markupsafe (bundled with jinja2)
+
+            def _inline_styles(path):
+                """Read a stylesheet and return <style>…</style> as Markup (no escaping)."""
+                full = os.path.join(self.template_dir, path)
+                if not os.path.isfile(full):
+                    return Markup(f'<!-- inline_styles: {path} not found -->')
+                with open(full, "r", encoding="utf-8") as f:
+                    css = f.read()
+                return Markup(f"<style>\n{css}\n</style>")
+
+            env.globals['inline_styles'] = _inline_styles
+
             # Custom filters used by the templates
             env.filters['severity_class'] = \
                 lambda s: (s or 'info').lower()
@@ -451,7 +459,9 @@ class ReportGenerator:
                 'scan_metadata':   data.get('scan_metadata', {}),
                 'risk_score':      self._safe_risk_score(data),
             }
-            return template.render(**template_data)
+
+            html = template.render(**template_data)
+            return self._inline_stylesheets(html)
 
         except Exception as e:
             self.logger.warning(
@@ -460,6 +470,65 @@ class ReportGenerator:
             )
             return self._generate_basic_html(data, report_type)
     
+    def _get_inline_css(self):
+        """Read and cache templates/assets/style.css for inlining."""
+        if self._css_cache is not None:
+            return self._css_cache
+
+        css_path = os.path.join(self.template_dir, 'assets', 'style.css')
+        if not os.path.isfile(css_path):
+            print('The css is a file...')
+            self.logger.debug(f"No stylesheet at {css_path}")
+            self._css_cache = ''
+            return self._css_cache
+
+        try:
+            with open(css_path, 'r', encoding='utf-8') as f:
+                self._css_cache = f.read()
+            self.logger.debug(
+                f"Loaded {len(self._css_cache)} bytes of CSS for inlining"
+            )
+        except OSError as e:
+            self.logger.warning(f"Could not read {css_path}: {e}")
+            self._css_cache = ''
+        return self._css_cache
+
+    def _inline_stylesheets(self, html):
+        """
+        Replace
+            <link rel="stylesheet" href="assets/style.css">
+        with
+            <style> …css… </style>
+
+        Handles single/double quotes, optional './' prefix, any attribute
+        order.  Leaves the HTML untouched if no stylesheet is available.
+        """
+        css = self._get_inline_css()
+        if not css:
+            return html
+
+        import re
+        # Match <link ... rel="stylesheet" ... href="assets/style.css" ...>
+        pattern = re.compile(
+            r'<link\b[^>]*?'
+            r'rel\s*=\s*["\']stylesheet["\'][^>]*?'
+            r'href\s*=\s*["\'](?:\./)?assets/style\.css["\'][^>]*?>'
+            r'|'
+            r'<link\b[^>]*?'
+            r'href\s*=\s*["\'](?:\./)?assets/style\.css["\'][^>]*?'
+            r'rel\s*=\s*["\']stylesheet["\'][^>]*?>',
+            re.IGNORECASE,
+        )
+        replacement = f"<style>\n{css}\n</style>"
+        new_html, n = pattern.subn(replacement, html)
+
+        if n == 0:
+            self.logger.warning(
+                "Stylesheet link not found in rendered HTML; "
+                "templates may have been changed — CSS not inlined"
+            )
+        return new_html
+
     def _extract_findings(self, data):
         """Extract findings from various data formats."""
         findings = []

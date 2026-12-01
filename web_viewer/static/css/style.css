@@ -1,0 +1,382 @@
+/* Main styles for CyberSecurity Suite Web Viewer */
+
+:root {
+    --primary-color: #1a1a2e;
+    --secondary-color: #16213e;
+    --accent-color: #e94560;
+    --success-color: #28a745;
+    --warning-color: #ffc107;
+    --danger-color: #dc3545;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f5f5f5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.main-content {
+    flex: 1;
+    padding: 20px;
+    margin-top: 20px;
+}
+
+/* Navbar styling */
+.navbar-dark.bg-dark {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.navbar-brand {
+    font-weight: bold;
+    font-size: 1.3em;
+}
+
+/* Card styling */
+.card {
+    border: none;
+    border-radius: 10px;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15) !important;
+}
+
+.card-header {
+    border-radius: 10px 10px 0 0 !important;
+}
+
+/* Dashboard cards */
+.card.bg-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+}
+
+.card.bg-success {
+    background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%) !important;
+}
+
+.card.bg-warning {
+    background: linear-gradient(135deg, #f2994a 0%, #f2c94c 100%) !important;
+}
+
+.card.bg-info {
+    background: linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%) !important;
+}
+
+/* Messages */
+.messages-container {
+    position: fixed;
+    top: 70px;
+    right: 20px;
+    z-index: 9999;
+    max-width: 400px;
+}
+
+.alert {
+    border-radius: 5px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Footer */
+.footer {
+    border-top: 1px solid #dee2e6;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .main-content {
+        padding: 10px;
+    }
+
+    .messages-container {
+        top: 60px;
+        right: 10px;
+        left: 10px;
+        max-width: none;
+    }
+}
+
+/* Utility classes */
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.text-muted-light {
+    color: #6c757d;
+}
+
+.badge-soon {
+    font-size: 0.7em;
+    vertical-align: middle;
+}
+
+/* Risk Score Display */
+.risk-score-display {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+.risk-score-display.critical {
+    background: linear-gradient(135deg, #ff1744, #d50000);
+    color: white;
+}
+
+.risk-score-display.high {
+    background: linear-gradient(135deg, #ff9100, #e65100);
+    color: white;
+}
+
+.risk-score-display.medium {
+    background: linear-gradient(135deg, #ffd600, #f9a825);
+    color: #333;
+}
+
+.risk-score-display.low {
+    background: linear-gradient(135deg, #76ff03, #64dd17);
+    color: #333;
+}
+
+.risk-score-display.info {
+    background: linear-gradient(135deg, #448aff, #2962ff);
+    color: white;
+}
+
+.risk-score-number {
+    font-size: 3em;
+    font-weight: bold;
+}
+
+.risk-score-label {
+    font-size: 1.5em;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Navbar — CyberSecurity Suite
+   ════════════════════════════════════════════════════════════════ */
+
+.cs-navbar {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%) !important;
+    padding: .6rem 0;
+    border-bottom: 1px solid rgba(233, 69, 96, 0.18);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* Brand */
+.cs-navbar .navbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .7rem;
+    color: #fff !important;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+    text-decoration: none;
+}
+
+.cs-navbar .brand-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #e94560, #b8304a);
+    color: #fff;
+    font-size: .95rem;
+    box-shadow: 0 4px 12px rgba(233, 69, 96, 0.32);
+}
+
+.cs-navbar .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+}
+
+.cs-navbar .brand-name {
+    font-size: 1rem;
+    letter-spacing: -0.2px;
+}
+
+.cs-navbar .brand-tag {
+    font-size: .66rem;
+    color: #8b90a0;
+    text-transform: uppercase;
+    letter-spacing: 1.1px;
+    font-weight: 500;
+}
+
+/* Primary links */
+.cs-navbar .nav-link {
+    color: rgba(255, 255, 255, 0.72) !important;
+    font-size: .9rem;
+    font-weight: 500;
+    padding: .55rem .85rem !important;
+    border-radius: 6px;
+    transition: color .15s ease, background .15s ease;
+}
+
+.cs-navbar .nav-link:hover,
+.cs-navbar .nav-link:focus {
+    color: #fff !important;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.cs-navbar .nav-link.active {
+    color: #fff !important;
+    background: rgba(233, 69, 96, 0.16);
+    box-shadow: inset 0 -2px 0 #e94560;
+}
+
+.cs-navbar .nav-link.dropdown-toggle::after {
+    margin-left: .4rem;
+    opacity: .55;
+    vertical-align: .15em;
+}
+
+/* Dropdown menus */
+.cs-navbar .cs-dropdown {
+    background: #1e2230;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    padding: .35rem;
+    min-width: 210px;
+    margin-top: .45rem;
+}
+
+.cs-navbar .cs-dropdown .dropdown-item {
+    color: rgba(255, 255, 255, 0.82);
+    border-radius: 6px;
+    padding: .55rem .8rem;
+    font-size: .88rem;
+    transition: background .12s ease, color .12s ease;
+}
+
+.cs-navbar .cs-dropdown .dropdown-item:hover,
+.cs-navbar .cs-dropdown .dropdown-item:focus {
+    background: rgba(233, 69, 96, 0.16);
+    color: #fff;
+}
+
+.cs-navbar .cs-dropdown .dropdown-item.active {
+    background: rgba(233, 69, 96, 0.22);
+    color: #fff;
+}
+
+.cs-navbar .cs-dropdown .dropdown-item.text-danger {
+    color: #ff6b7d !important;
+}
+
+.cs-navbar .cs-dropdown .dropdown-item.text-danger:hover {
+    background: rgba(220, 53, 69, 0.16);
+    color: #fff !important;
+}
+
+.cs-navbar .cs-dropdown .dropdown-header {
+    color: #fff;
+    padding: .5rem .8rem .35rem;
+}
+
+.cs-navbar .cs-dropdown .dropdown-divider {
+    border-color: rgba(255, 255, 255, 0.08);
+    margin: .25rem .35rem;
+}
+
+/* Notification bell */
+.cs-navbar .cs-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    padding: 0 !important;
+    color: rgba(255, 255, 255, 0.72) !important;
+}
+
+.cs-navbar .cs-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff !important;
+}
+
+.cs-navbar .cs-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font-size: .62rem;
+    font-weight: 600;
+    padding: .22em .45em;
+    min-width: 18px;
+    border: 2px solid #1a1a2e;
+    border-radius: 10px;
+}
+
+/* User menu */
+.cs-navbar .cs-user-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: .3rem .8rem .3rem .3rem !important;
+    border-radius: 20px;
+}
+
+.cs-navbar .cs-user-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.cs-navbar .cs-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: .8rem;
+}
+
+/* Mobile */
+@media (max-width: 991.98px) {
+    .cs-navbar {
+        padding: .5rem 0;
+    }
+
+    .cs-navbar .navbar-nav {
+        padding-top: .5rem;
+    }
+
+    .cs-navbar .nav-link {
+        padding: .65rem .9rem !important;
+    }
+
+    .cs-navbar .cs-dropdown {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        padding-left: 1rem;
+        margin-top: 0;
+    }
+
+    .cs-navbar .cs-dropdown .dropdown-item {
+        padding-left: .6rem;
+    }
+
+    .cs-navbar .nav-link.active {
+        box-shadow: inset 3px 0 0 #e94560;
+    }
+}

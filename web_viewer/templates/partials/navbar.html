@@ -1,93 +1,126 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container-fluid">
+{% load static %}
+<nav class="navbar navbar-expand-lg navbar-dark cs-navbar">
+    <div class="container-fluid px-lg-4">
+
+        {# Brand #}
         <a class="navbar-brand" href="{% url 'dashboard:index' %}">
-            <i class="fas fa-shield-alt me-2"></i>
-            CyberSecurity Suite
+            <span class="brand-icon"><i class="fas fa-shield-alt"></i></span>
+            <span class="brand-text">
+                <span class="brand-name">CyberSecurity Suite</span>
+                <span class="brand-tag">Network Assessment</span>
+            </span>
         </a>
-        
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+
+        <button class="navbar-toggler border-0" type="button"
+                data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
-        
+
         <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav me-auto">
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'dashboard:index' %}">
-            <i class="fas fa-tachometer-alt me-1"></i>Dashboard
-        </a>
-    </li>
-    
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'targets:list' %}">
-            <i class="fas fa-bullseye me-1"></i>Targets
-        </a>
-    </li>
-    
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'scans:list' %}">
-            <i class="fas fa-radar me-1"></i>Scans
-        </a>
-    </li>
-    
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'results:list' %}">
-            <i class="fas fa-chart-bar me-1"></i>Results
-        </a>
-    </li>
-    
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'vulnerabilities:list' %}">
-            <i class="fas fa-exclamation-triangle me-1"></i>Vulnerabilities
-        </a>
-    </li>
-    
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'vulnerabilities:cve_search' %}">
-            <i class="fas fa-search me-1"></i>CVE Search
-        </a>
-    </li>
 
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'scans:compare' %}">
-            <i class="fas fa-code-compare me-1"></i>Compare
-        </a>
-    </li>
+            {# Primary navigation #}
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
+                {% with rm=request.resolver_match %}
+                <li class="nav-item">
+                    <a class="nav-link {% if rm.app_name == 'dashboard' %}active{% endif %}"
+                       href="{% url 'dashboard:index' %}">Dashboard</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if rm.app_name == 'targets' %}active{% endif %}"
+                       href="{% url 'targets:list' %}">Targets</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if rm.app_name == 'scans' and rm.url_name == 'list' %}active{% endif %}"
+                       href="{% url 'scans:list' %}">Scans</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if rm.app_name == 'reports' %}active{% endif %}"
+                       href="{% url 'reports:list' %}">Reports</a>
+                </li>
 
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'vulnerabilities:cred_check' %}">
-            <i class="fas fa-key me-1"></i>Cred Check
-        </a>
-    </li>
-
-    <li class="nav-item">
-        <a class="nav-link" href="{% url 'reports:list' %}">
-            <i class="fas fa-file-alt me-1"></i>Reports
-        </a>
-    </li>
-</ul>
-            
-            <ul class="navbar-nav">
-               <li class="nav-item me-2">
-                <a class="nav-link" href="{% url 'notifications:list' %}">
-                <i class="fas fa-bell me-1"></i>
-                <span class="badge bg-danger" id="notification-badge" style="display: none;">0</span>
-               </a>
-              </li>
-    
-                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
-                        <i class="fas fa-user me-1"></i>{{ user.username }}
+                {# Analysis #}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle
+                        {% if rm.app_name == 'results' or rm.url_name == 'compare' or rm.app_name == 'vulnerabilities' and rm.url_name != 'cve_search' and rm.url_name != 'cred_check' %}active{% endif %}"
+                        href="#" id="analysisDropdown" role="button"
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                    Analysis
                     </a>
-                    <ul class="dropdown-menu dropdown-menu-end">
+                    <ul class="dropdown-menu cs-dropdown" aria-labelledby="analysisDropdown">
+                        <li><a class="dropdown-item {% if rm.app_name == 'results' %}active{% endif %}"
+                               href="{% url 'results:list' %}">
+                            <i class="fas fa-chart-bar fa-fw me-2"></i>Results
+                        </a></li>
+                        <li><a class="dropdown-item {% if rm.app_name == 'vulnerabilities' and rm.url_name == 'list' %}active{% endif %}"
+                               href="{% url 'vulnerabilities:list' %}">
+                            <i class="fas fa-exclamation-triangle fa-fw me-2"></i>Vulnerabilities
+                        </a></li>
+                        <li><a class="dropdown-item {% if rm.url_name == 'compare' %}active{% endif %}"
+                               href="{% url 'scans:compare' %}">
+                            <i class="fas fa-code-compare fa-fw me-2"></i>Compare Scans
+                        </a></li>
+                    </ul>
+                </li>
+
+                {# Tools #}
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle
+                              {% if rm.url_name == 'cve_search' or rm.url_name == 'cred_check' %}active{% endif %}"
+                       href="#" id="toolsDropdown" role="button"
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        Tools
+                    </a>
+                    <ul class="dropdown-menu cs-dropdown" aria-labelledby="toolsDropdown">
+                        <li><a class="dropdown-item {% if rm.url_name == 'cve_search' %}active{% endif %}"
+                               href="{% url 'vulnerabilities:cve_search' %}">
+                            <i class="fas fa-search fa-fw me-2"></i>CVE Search
+                        </a></li>
+                        <li><a class="dropdown-item {% if rm.url_name == 'cred_check' %}active{% endif %}"
+                               href="{% url 'vulnerabilities:cred_check' %}">
+                            <i class="fas fa-key fa-fw me-2"></i>Credential Check
+                        </a></li>
+                    </ul>
+                </li>
+                {% endwith %}
+            </ul>
+
+            {# Notifications + user menu #}
+            <ul class="navbar-nav align-items-lg-center gap-lg-1">
+                <li class="nav-item">
+                    <a class="nav-link cs-icon-btn position-relative"
+                       href="{% url 'notifications:list' %}" title="Notifications">
+                        <i class="fas fa-bell"></i>
+                        <span class="badge bg-danger cs-badge"
+                              id="notification-badge" style="display: none;">0</span>
+                    </a>
+                </li>
+
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle cs-user-btn"
+                       href="#" id="userDropdown" role="button"
+                       data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="cs-avatar"><i class="fas fa-user"></i></span>
+                        <span class="d-none d-lg-inline ms-2">{{ user.username }}</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end cs-dropdown"
+                        aria-labelledby="userDropdown">
+                        <li>
+                            <div class="dropdown-header">
+                                <div class="fw-semibold">{{ user.get_full_name|default:user.username }}</div>
+                                {% if user.email %}<div class="small text-muted">{{ user.email }}</div>{% endif %}
+                            </div>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
                         <li>
                             <a class="dropdown-item" href="{% url 'accounts:profile' %}">
-                                <i class="fas fa-user-circle me-2"></i>Profile
+                                <i class="fas fa-user-circle fa-fw me-2"></i>Profile
                             </a>
                         </li>
                         <li><hr class="dropdown-divider"></li>
                         <li>
-                            <a class="dropdown-item" href="{% url 'accounts:logout' %}">
-                                <i class="fas fa-sign-out-alt me-2"></i>Logout
+                            <a class="dropdown-item text-danger" href="{% url 'accounts:logout' %}">
+                                <i class="fas fa-sign-out-alt fa-fw me-2"></i>Sign out
                             </a>
                         </li>
                     </ul>

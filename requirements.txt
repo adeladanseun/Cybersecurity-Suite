@@ -1,32 +1,119 @@
-# CyberSecurity Suite - Python Dependencies
-# All core modules use Python standard library only
+# ═══════════════════════════════════════════════════════════════════════════
+# CyberSecurity Suite — Python Dependencies
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# Install:
+#   pip install -r requirements.txt
+#
+# Native libraries required by WeasyPrint (PDF) must be installed via the
+# OS package manager — pip cannot install them. See the section at the
+# bottom of this file for Termux / Debian commands.
+#
+# Verified on: Python 3.14 (Termux ARM64)
+# ═══════════════════════════════════════════════════════════════════════════
 
 
-# Network Scanning
+# ─── Web framework (Django stack) ──────────────────────────────────────────
+# Django 6.0+ is required for Python 3.14 support; 5.2 works on 3.13 and below.
+Django>=6.0,<6.2
+
+# Django REST Framework — powers `api/` endpoints (INSTALLED_APPS: rest_framework)
+djangorestframework>=3.16,<4.0
+
+# Crispy Forms — Bootstrap 5 renderer for Django forms
+# (INSTALLED_APPS: crispy_forms, crispy_bootstrap5)
+django-crispy-forms>=2.4,<3.0
+crispy-bootstrap5>=2024.10
+
+
+# ─── Network scanning ──────────────────────────────────────────────────────
 python-nmap==0.7.1
 python-whois==0.8.0
 scapy==2.8.0
 
-# DNS Operations
+
+# ─── DNS operations ────────────────────────────────────────────────────────
 dnspython==2.4.2
 
-# Web Operations
+
+# ─── Web operations ────────────────────────────────────────────────────────
 requests==2.31.0
 beautifulsoup4==4.12.2
-# lxml==4.9.3
+# lxml==4.9.3                 # uncomment only if you add lxml-based parsing
 
-# Reporting
-jinja2==3.1.2
+
+# ─── Reporting (Jinja2 + PDF) ──────────────────────────────────────────────
+jinja2>=3.1.2,<4.0
+
+# MarkupSafe — imported directly in generator.py / services.py
+# for the inline_styles() Markup() wrapper. Required.
+markupsafe>=2.1,<4.0
+
 markdown==3.5.1
-weasyprint==60.0
-reportlab==4.0.7
-#matplotlib==3.8.2
-#pandas==2.1.4
 
-# CLI Enhancement
-tqdm
-# rich==13.7.0
-# pyfiglet==1.0.2
-# colorama==0.4.6
-# click==8.1.7
-# prompt_toolkit==3.0.43
+# WeasyPrint 60.0 — PDF rendering for CLI + web reports.
+# Requires native libs: pango, libcairo (see bottom of file).
+weasyprint==60.0
+
+# pydyf — WeasyPrint's PDF writer.
+# PINNED: pydyf 0.11.0 removed the (version, identifier) constructor args
+# that WeasyPrint 60.0 depends on, causing:
+#   TypeError: PDF.__init__() takes 1 positional argument but 3 were given
+# Do NOT upgrade past 0.10.x without also upgrading WeasyPrint.
+pydyf==0.10.0
+whitenoise
+
+# cffi — WeasyPrint's C-bridge to Pango. Only used transitively today,
+# but pin it explicitly so it can't drift to a version WeasyPrint rejects.
+#cffi>=1.16,<2.0
+
+# ReportLab — fallback PDF engine when WeasyPrint fails.
+reportlab==4.0.7
+
+# pillow — only needed if you add ImageField to models or embed images in PDFs.
+# pillow>=10.0
+
+
+# ─── CLI enhancement ───────────────────────────────────────────────────────
+# tqdm — used by core/progress.py as the default progress bar backend.
+tqdm>=4.66
+
+# rich — optional, preferred by core/progress.py when installed.
+# Uncomment for richer multi-line progress dashboards.
+# rich>=13.7.0
+
+# pyfiglet — optional, ASCII art banners in the CLI shell scripts.
+# pyfiglet>=1.0.2
+
+# colorama — optional, ANSI colours on Windows. Not needed on Termux/Linux.
+# colorama>=0.4.6
+
+# click — optional, alternative CLI framework. Currently not used.
+# click>=8.1.7
+
+# prompt_toolkit — optional, advanced interactive prompts.
+# prompt_toolkit>=3.0.43
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Native system dependencies — NOT installable via pip
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# WeasyPrint dynamically loads these via dlopen() at import time. If they
+# are missing, you'll see:
+#   OSError: cannot load library 'pango-1.0-0': dlopen failed
+#
+# On Termux:
+#   pkg update
+#   pkg install pango libcairo libffi openssl
+#
+# On Debian / Ubuntu / Kali:
+#   sudo apt install libpango-1.0-0 libpangoft2-1.0-0 libcairo2 libffi-dev
+#
+# On macOS (Homebrew):
+#   brew install pango cairo libffi
+#
+# Verify the install worked:
+#   python3 -c "from weasyprint import HTML; print('WeasyPrint OK')"
+#
+# ═══════════════════════════════════════════════════════════════════════════

@@ -1,0 +1,190 @@
+# Full improvement backlog — ordered, scoped, one at a time
+
+**Numbering is stable.** Refer to items by number ("let's do #6 next") and we'll tackle them in order. Each item lists *why*, *effort*, *dependencies*, and *done-when* so you know when it's actually finished.
+
+---
+
+## Tier 1 — Structural (do these first; each unlocks several Tier 2 items)
+
+### #1 — Write tests for the notification signal chain
+**Why:** Three of the bugs we spent the most time on (duplicate signals, pref not enforced, silent failures) would have been caught by three tests.  
+**Effort:** 2–3 hours  
+**Depends on:** Nothing  
+**Done when:** `pytest tests/notifications/test_signals.py` passes and covers:
+- Scan status `completed` → exactly one notification created
+- Scan status `failed` → exactly one notification created
+- User with `notify_on_scan_complete=False` → zero notifications
+- Report status `completed` → one notification
+- Vulnerability creation with severity `critical` → one notification
+
+---
+
+### #2 — Unify the database (kill `core/database.py`)
+**Why:** Two writes to two schemas in one file is the biggest latent corruption source in the project. CLI runs and web runs don't see each other's data reliably.  
+**Effort:** 2–3 days  
+**Depends on:** #1 (need signal tests to catch regressions)  
+**Done when:**
+- `core/database.py` is deleted
+- Every CLI imports `from scans.models import Scan, PortResult` (via `django.setup()`)
+- `bash scripts/termux/quick_scan_termux.sh` populates `Scan` rows visible at `/scans/`
+- `pytest` still passes
+- `db.sqlite3` is the only data file
+
+---
+
+### #3 — Consolidate four CLIs into `tools/cli.py`
+**Why:** Adding `--verbose` or a new exit code currently requires editing four files.  
+**Effort:** 4–6 hours  
+**Depends on:** #2 (so `django.setup()` happens in one place)  
+**Done when:**
+- `python3 -m tools.cli {discover,scan,vulns,report} …` runs everything
+- All four bash steps in `quick_scan_termux.sh` use `tools.cli <subcommand>`
+- Exit codes are consistent across subcommands (0=success, 3=clean-but-empty, 1=failure, 2=bad args)
+- `pytest` still passes
+
+---
+
+### #4 — Fix ambiguous ownership on `Scan` / `Vulnerability`
+**Why:** Signals currently guess the owner from `user` or `created_by` or `target.user`. Three guesses is two too many, and the fallback silently produces no notification when all three fail.  
+**Effort:** 2–4 hours (plus a data migration if `created_by` is used)  
+**Depends on:** #1 (need tests to prove notifications still fire)  
+**Done when:**
+- `Scan.user` is the only owner field (delete `created_by` or migrate it in)
+- Same decision for `Vulnerability` (`user` field, not `discovered_by` / `scan.user`)
+- Signals use only `instance.user` and warn loudly on null
+- `pytest tests/notifications/` still passes
+
+---
+
+## Tier 2 — Small, high-value fixes (independent, can go in any order)
+
+### #5 — Protect report files behind a view
+**Why:** `/media/reports/generated/report_*.html` is served unauthenticated. Any logged-in user who guesses another's URL can read it.  
+**Effort:** 20 lines  
+**Depends on:** Nothing  
+**Done when:**
+- `ServeReportView(LoginRequiredMixin, View)` returns `FileResponse` only for `report.user == request.user`
+- Old URLs are either removed or redirected through the view
+- `curl /media/reports/generated/...` returns 404 (not 200)
+- `curl /reports/<uuid>/download/` after login returns 200
+
+---
+
+### #6 — Register the main models in Django admin
+**Why:** Debugging through `manage.py shell` when a one-click admin page suffices wastes hours.  
+**Effort:** 30 min per model, ~2 hours total  
+**Depends on:** Nothing  
+**Done when:** `Scan`, `PortResult`, `VulnerabilityResult`, `Report`, `Notification`, `Target`, `NotificationPreference` all appear in `/admin/` with `list_display`, `list_filter`, `search_fields` set.
+
+---
+
+### #7 — Surface notification failures to admins
+**Why:** If `create_notification()` raises, the signal catches it and only logs. Users never know.  
+**Effort:** 30 min  
+**Depends on:** #1  
+**Done when:** Any `NotificationService` exception in a signal triggers `notify_all_admins(...)` with priority `high`, and `pytest` has a test for it.
+
+---
+
+### #8 — Soften `--min-rate` on internal scans
+**Why:** `--min-rate 1000` against a firewalled/rate-limited host produces false "filtered" results. We hit this in testing.  
+**Effort:** 1 line  
+**Depends on:** Nothing  
+**Done when:** `_build_nmap_command` picks `--min-rate 500` for private IPs and `1000` for public, and the port scanner test asserts both cases.
+
+---
+
+### #9 — Add `--json` flag to every CLI
+**Why:** Machine-readable output for scripting; also useful for piping into `jq`.  
+**Effort:** 2 hours across all four CLIs (or done in one pass after #3)  
+**Depends on:** #3  
+**Done when:** Each subcommand accepts `--json`, and its human output is suppressed when set. Error output still goes to stderr.
+
+---
+
+### #10 — `cybersec doctor` diagnostic command
+**Why:** Onboarding: one command tells the user what's broken (nmap? masscan? scapy capability? pydyf version? static CSS present?).  
+**Effort:** 3 hours  
+**Depends on:** #3  
+**Done when:** `python3 -m tools.cli doctor` prints a checklist (green/yellow/red) covering nmap, masscan, scapy `AF_PACKET` probe, weasyprint import, pydyf version, `web_viewer/static/css/style.css`, `web_viewer/templates/base.html`.
+
+---
+
+### #11 — `/healthz` endpoint
+**Why:** Monitoring + a quick "is my dev server alive and can it reach the DB and static files?" check.  
+**Effort:** 1 hour  
+**Depends on:** Nothing  
+**Done when:** `GET /healthz` returns `{"status":"ok","db":"ok","static":"ok","nmap":"ok"}` (or per-field failure), 200 on success, 503 on any failed check.
+
+---
+
+### #12 — Rate-limit login attempts
+**Why:** No brute-force protection on `/accounts/login/`.  
+**Effort:** 1 hour (`django-axes` or custom middleware)  
+**Depends on:** Nothing  
+**Done when:** After 5 failed logins in 5 minutes from one IP, further attempts return 429 or a lockout page for 10 minutes.
+
+---
+
+## Tier 3 — Quality of life (pick based on pain)
+
+### #13 — Empty states on list pages
+**Why:** Blank tables when nothing's there are confusing; users need direction ("Add your first target").  
+**Effort:** 4 hours across Scans / Results / Vulnerabilities / Reports  
+**Done when:** Each empty list page shows a call-to-action button.
+
+### #14 — Search/filter on list pages
+**Why:** Once you have 50+ rows, scroll-only lists become unusable.  
+**Effort:** 3 hours (`django-filter`)  
+**Depends on:** #6 (nice for admin too)  
+**Done when:** Scans list has filters by status/type/date; Results by service/port; Vulnerabilities by severity/status.
+
+### #15 — Bulk actions on list pages
+**Why:** Select multiple scans → delete / export / re-scan.  
+**Effort:** 6 hours  
+**Done when:** Checkboxes on list rows + an action dropdown.
+
+### #16 — `requirements-dev.txt` + `.env.example`
+**Why:** Hygiene — keeps pytest/django-debug-toolbar out of runtime deps; documents every env var.  
+**Effort:** 30 min  
+**Done when:** Both files exist and `pip install -r requirements-dev.txt` installs a working dev environment.
+
+### #17 — Single `cybersec.bash` shell helper
+**Why:** Replaces the 1-line bootstrap that every script currently duplicates; adds useful aliases.  
+**Effort:** 1 hour  
+**Done when:** `source cybersec.bash` sets `PROJECT_DIR`, adds `cs-scan`, `cs-report`, etc., and the bash scripts use it.
+
+### #18 — Dockerfile + docker-compose (non-Termux distribution only)
+**Why:** For anyone running this on a laptop/server instead of Termux.  
+**Effort:** 4 hours  
+**Done when:** `docker compose up` serves `/` and `/healthz` correctly.
+
+---
+
+## Do not do (documented decisions, not backlog)
+
+| Considered | Why not |
+|---|---|
+| Celery / Redis | Termux has no Redis; a thread is correct at this scale. Use `django-q2` only if you ever deploy to a server. |
+| PostgreSQL | SQLite is correct for single-user-on-phone. Revisit only for multiple concurrent users. |
+| Unify Django DTL ↔ Jinja2 | Two engines for two audiences is right; the bugs came from mixing, not from having two. |
+| TypeScript/React | Django templates plus inline `<script>` cover everything. A build step is a whole toolchain to maintain. |
+| Docker on Termux | Rabbit hole. Dockerfile is for other environments only (#18). |
+| Kubernetes / cloud deploy | Out of scope for a phone-first tool. |
+
+---
+
+## Suggested execution order
+
+**This week:** #1, then #6, #8 (small wins while #1 settles)  
+**Next week:** #2 (the big one — block the week for it)  
+**Week after:** #3, #4, #5  
+**Then:** #7, #9, #10, #11, #12 in whatever order suits  
+**As needed:** #13–#17  
+**Only if you need it:** #18
+
+---
+
+## When you pick one
+
+Say which number and I'll produce the actual diff/patch — full file contents, verification steps, and what to test after. Every item is scoped so it can be completed and verified in one sitting without leaving the project half-broken.

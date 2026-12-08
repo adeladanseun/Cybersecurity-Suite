@@ -17,20 +17,32 @@ def dashboard_index(request):
     from vulnerabilities.models import Vulnerability
     from reports.models import Report
     from notifications.models import Notification
+
+    u = request.user
+    if u.is_staff:
+        target_qs = Target.objects.all()
+        scan_qs = Scan.objects.all()
+        vuln_qs = Vulnerability.objects.all()
+        report_qs = Report.objects.all()
+    else:
+        target_qs = Target.objects.filter(created_by=u)
+        scan_qs = Scan.objects.filter(initiated_by=u)
+        vuln_qs = Vulnerability.objects.filter(discovered_by=u)
+        report_qs = Report.objects.filter(generated_by=u)
     
     # Basic stats
-    total_targets = Target.objects.filter(is_active=True).count()
-    total_scans = Scan.objects.count()
-    running_scans = Scan.objects.filter(status='running').count()
-    total_vulns = Vulnerability.objects.count()
-    open_vulns = Vulnerability.objects.filter(status='open').count()
-    total_reports = Report.objects.count()
+    total_targets = target_qs.filter(is_active=True).count()
+    total_scans = scan_qs.count()
+    running_scans = scan_qs.filter(status='running').count()
+    total_vulns = vuln_qs.count()
+    open_vulns = vuln_qs.filter(status='open').count()
+    total_reports = report_qs.count()
     
     # Recent scans
-    recent_scans = Scan.objects.select_related('target').order_by('-created_at')[:5]
+    recent_scans = scan_qs.select_related('target').order_by('-created_at')[:5]
     
     # Recent vulnerabilities
-    recent_vulns = Vulnerability.objects.select_related('scan').order_by('-created_at')[:5]
+    recent_vulns = vuln_qs.select_related('scan').order_by('-created_at')[:5]
     
     # Recent notifications
     recent_notifications = Notification.objects.filter(
@@ -40,11 +52,11 @@ def dashboard_index(request):
     
     # Scan activity (last 7 days)
     week_ago = timezone.now() - timedelta(days=7)
-    scans_this_week = Scan.objects.filter(created_at__gte=week_ago).count()
-    vulns_this_week = Vulnerability.objects.filter(created_at__gte=week_ago).count()
+    scans_this_week = scan_qs.filter(created_at__gte=week_ago).count()
+    vulns_this_week = vuln_qs.filter(created_at__gte=week_ago).count()
     
     # Severity distribution
-    severity_dist = Vulnerability.objects.values('severity').annotate(
+    severity_dist = vuln_qs.values('severity').annotate(
         count=Count('id')
     ).order_by('severity')
     

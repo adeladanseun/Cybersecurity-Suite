@@ -7,24 +7,26 @@ import csv
 from django.shortcuts import render, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.db.models import Q, Count
 from django.views.generic import ListView, DetailView
 from django.contrib.auth.mixins import LoginRequiredMixin
 
 from .models import ScanResult, PortResult, VulnerabilityResult
 from scans.models import Scan
+from config.mixins import OwnerScopedQuerysetMixin, owned_by
 
 
-class ResultListView(LoginRequiredMixin, ListView):
+class ResultListView(LoginRequiredMixin, OwnerScopedQuerysetMixin, ListView):
     """List all results"""
     model = ScanResult
     template_name = 'results/result_list.html'
     context_object_name = 'results'
+    owner_field = 'scan__initiated_by'
     paginate_by = 50
     
     def get_queryset(self):
-        queryset = ScanResult.objects.select_related('scan', 'scan__target')
+        queryset = super().get_queryset().select_related('scan', 'scan__target')#ScanResult.objects.select_related('scan', 'scan__target')
         
         # Filter by severity
         severity = self.request.GET.get('severity', '')
@@ -66,10 +68,11 @@ class PortResultListView(LoginRequiredMixin, ListView):
     model = PortResult
     template_name = 'results/port_results.html'
     context_object_name = 'ports'
+    owner_field = 'scan__initiated_by'
     paginate_by = 100
     
     def get_queryset(self):
-        queryset = PortResult.objects.select_related('scan', 'scan__target')
+        queryset = super().get_queryset().select_related('scan', 'scan__target')#PortResult.objects.select_related('scan', 'scan__target')
         
         # Filter by state
         state = self.request.GET.get('state', '')
@@ -101,10 +104,11 @@ class VulnerabilityResultListView(LoginRequiredMixin, ListView):
     model = VulnerabilityResult
     template_name = 'results/vuln_results.html'
     context_object_name = 'vulnerabilities'
+    owner_field = 'scan__initiated_by'
     paginate_by = 50
     
     def get_queryset(self):
-        queryset = VulnerabilityResult.objects.select_related('scan', 'scan__target')
+        queryset = super().get_queryset().select_related('scan', 'scan__target')#VulnerabilityResult.objects.select_related('scan', 'scan__target')
         
         # Filter by severity
         severity = self.request.GET.get('severity', '')
@@ -139,6 +143,9 @@ class VulnerabilityResultListView(LoginRequiredMixin, ListView):
 def result_detail(request, pk):
     """View single result detail"""
     result = get_object_or_404(ScanResult, pk=pk)
+
+    if not owned_by(request.user, result, 'scan__initiated_by'):
+        return HttpResponseForbidden("Not your result.")
     
     context = {
         'result': result,
@@ -154,6 +161,9 @@ def result_detail(request, pk):
 def vulnerability_detail(request, pk):
     """View vulnerability detail"""
     vuln = get_object_or_404(VulnerabilityResult, pk=pk)
+
+    if not owned_by(request.user, vuln, 'scan__initiated_by'):
+        return HttpResponseForbidden("Not your vulnerability.")
     
     context = {
         'vuln': vuln,
@@ -170,6 +180,9 @@ def update_vulnerability_status(request, pk):
     if request.method == 'POST':
         vuln = get_object_or_404(VulnerabilityResult, pk=pk)
         
+        if not owned_by(request.user, vuln, 'scan__initiated_by'):
+            return JsonResponse({'success': False, 'error': 'Not your vulnerability'}, status=403)  
+
         status = request.POST.get('status', '')
         if status in dict(VulnerabilityResult.STATUS_CHOICES):
             vuln.status = status
@@ -192,6 +205,9 @@ def export_results_csv(request):
     
     # Query results
     results = ScanResult.objects.select_related('scan', 'scan__target')
+
+    if not request.user.is_staff:
+        results = results.filter(scan__initiated_by=request.user)
     
     if severity:
         results = results.filter(severity=severity)
@@ -222,6 +238,9 @@ def export_results_csv(request):
 def export_ports_csv(request):
     """Export port results to CSV"""
     ports = PortResult.objects.select_related('scan', 'scan__target')
+
+    if not request.user.is_staff:
+        ports = ports.filter(scan__initiated_by=request.user)
     
     # Filter
     state = request.GET.get('state', '')
@@ -252,7 +271,10 @@ def export_ports_csv(request):
 def export_vulns_csv(request):
     """Export vulnerabilities to CSV"""
     vulns = VulnerabilityResult.objects.select_related('scan', 'scan__target')
-    
+
+    if not request.user.is_staff:
+        vulns = vulns.filter(scan__initiated_by=request.user)
+            
     # Filter
     severity = request.GET.get('severity', '')
     if severity:

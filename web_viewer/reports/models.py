@@ -61,7 +61,8 @@ class Report(models.Model):
         null=True,
         blank=True
     )
-    
+
+    # don't add a user field, owner field, as the generated_by field will serve that purpose. This is to avoid confusion with the scan's owner.
     generated_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,

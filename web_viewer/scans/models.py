@@ -74,7 +74,8 @@ class Scan(models.Model):
     )
     
     error_message = models.TextField(blank=True)
-    
+
+    #don't add a user field, owner field, as the initiated_by field will serve that purpose. This is to avoid confusion with the target's owner.
     initiated_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,

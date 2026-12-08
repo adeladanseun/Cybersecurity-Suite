@@ -7,7 +7,7 @@ import json
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import JsonResponse, HttpResponse, FileResponse
+from django.http import JsonResponse, HttpResponse, FileResponse, HttpResponseForbidden
 from django.db.models import Q
 from django.views.generic import ListView, DetailView, CreateView
 from django.urls import reverse_lazy
@@ -18,17 +18,19 @@ from .models import Report, ReportTemplate
 from .forms import ReportGenerationForm, ReportTemplateForm
 from .services import ReportService
 from scans.models import Scan
+from config.mixins import OwnerScopedQuerysetMixin, OwnerRequiredMixin, owned_by
 
 
-class ReportListView(LoginRequiredMixin, ListView):
+class ReportListView(LoginRequiredMixin, OwnerScopedQuerysetMixin, ListView):
     """List all reports"""
     model = Report
     template_name = 'reports/report_list.html'
     context_object_name = 'reports'
+    owner_field = 'generated_by'
     paginate_by = 20
     
     def get_queryset(self):
-        queryset = Report.objects.select_related('scan', 'scan__target', 'generated_by')
+        queryset = super().get_queryset().select_related('scan', 'scan__target', 'generated_by')
         
         # Filter by type
         report_type = self.request.GET.get('report_type', '')
@@ -80,11 +82,12 @@ class ReportGenerateView(LoginRequiredMixin, CreateView):
         return redirect('reports:detail', pk=report.id)
 
 
-class ReportDetailView(LoginRequiredMixin, DetailView):
+class ReportDetailView(LoginRequiredMixin, OwnerRequiredMixin, DetailView):
     """View report details"""
     model = Report
     template_name = 'reports/report_detail.html'
     context_object_name = 'report'
+    owner_field = 'generated_by'
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -97,6 +100,10 @@ class ReportDetailView(LoginRequiredMixin, DetailView):
 def download_report(request, pk):
     """Download report file"""
     report = get_object_or_404(Report, pk=pk)
+
+    u = request.user
+    if not (u == report.generated_by or u.is_staff):
+        return HttpResponseForbidden("You do not have permission to download this report.")
 
     if report.file and report.status == 'completed':
         # Increment download count
@@ -118,6 +125,10 @@ def preview_report(request, pk):
     """Preview report file inline (no download)"""
     report = get_object_or_404(Report, pk=pk)
 
+    u = request.user
+    if not (u == report.generated_by or u.is_staff):
+        return HttpResponseForbidden("You do not have permission to preview this report.")
+
     if report.file and report.status == "completed":
         content_type = "application/pdf" if report.format == "pdf" else None
         return FileResponse(
@@ -132,6 +143,9 @@ def preview_report(request, pk):
 def report_progress(request, pk):
     """Get report generation progress (AJAX)"""
     report = get_object_or_404(Report, pk=pk)
+
+    if not owned_by(request.user, report, 'generated_by'):
+        return JsonResponse({'error': 'Forbidden'}, status=403)
     
     data = {
         'status': report.status,
@@ -168,6 +182,9 @@ class ReportTemplateCreateView(LoginRequiredMixin, CreateView):
 def export_report_data(request, pk):
     """Export report data as JSON"""
     report = get_object_or_404(Report, pk=pk)
+
+    if not owned_by(request.user, report, 'generated_by'):
+        return HttpResponseForbidden("You do not have permission to export this report.")
     
     data = {
         'id': str(report.id),

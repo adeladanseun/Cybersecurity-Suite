@@ -22,15 +22,9 @@ class VulnerabilityService:
     
     @classmethod
     def create_from_scan_result(cls, scan, vuln_data):
-        """
-        Create vulnerability from scan result.
-        
-        Args:
-            scan: Scan model instance
-            vuln_data: Vulnerability data dictionary
-        """
+        """Create or fetch a Vulnerability. Returns (vuln, created: bool)."""
         from vulnerabilities.models import Vulnerability
-        
+
         vuln, created = Vulnerability.objects.get_or_create(
             scan=scan,
             cve_id=vuln_data.get('cve', ''),
@@ -38,35 +32,30 @@ class VulnerabilityService:
             defaults={
                 'description': vuln_data.get('description', ''),
                 'severity': vuln_data.get('severity', 'medium'),
-                'cvss_score': vuln_data.get('cvss_score'),
+                'cvss_score': vuln_data.get('cvss_score') or vuln_data.get('cvss'),
                 'affected_service': vuln_data.get('service', ''),
                 'port': vuln_data.get('port'),
                 'remediation': vuln_data.get('remediation', ''),
+                'discovered_by': scan.initiated_by,   # see note below
             }
         )
-        
+
         if created:
             logger.info(f"Vulnerability created: {vuln.cve_id or vuln.title}")
-        
-        return vuln
-    
+
+        return vuln, created
+
     @classmethod
     def bulk_create_from_results(cls, scan, results_data):
-        """
-        Bulk create vulnerabilities from scan results.
-        
-        Args:
-            scan: Scan model instance
-            results_data: Results dictionary with vulnerabilities list
-        """
+        """Bulk create; returns count of NEW rows (not processed)."""
         vulnerabilities = results_data.get('vulnerabilities', [])
         created_count = 0
-        
+
         for vuln_data in vulnerabilities:
-            vuln = cls.create_from_scan_result(scan, vuln_data)
-            if vuln:
+            _, created = cls.create_from_scan_result(scan, vuln_data)
+            if created:
                 created_count += 1
-        
+
         logger.info(f"Bulk created {created_count} vulnerabilities for scan {scan.id}")
         return created_count
     

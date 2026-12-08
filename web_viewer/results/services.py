@@ -84,7 +84,7 @@ class ResultProcessor:
                 defaults={
                     'description': vuln_data.get('description', ''),
                     'severity': vuln_data.get('severity', 'info'),
-                    'cvss_score': vuln_data.get('cvss_score'),
+                    'cvss_score': vuln_data.get('cvss_score') or vuln_data.get('cvss'),
                     'affected_service': vuln_data.get('service', ''),
                     'port': vuln_data.get('port'),
                     'remediation': vuln_data.get('remediation', ''),

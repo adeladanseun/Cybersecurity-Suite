@@ -12,12 +12,12 @@ app_name = 'accounts'
 
 urlpatterns = [
     # Login/Logout
-    path('login/', auth_views.LoginView.as_view(
-        template_name='accounts/login.html',
-        authentication_form=UserLoginForm,
-        redirect_authenticated_user=True
-    ), name='login'),
-    
+    #  path('login/', auth_views.LoginView.as_view(
+    #     template_name='accounts/login.html',
+    #     authentication_form=UserLoginForm,
+    #     redirect_authenticated_user=True
+    # ), name='login'),
+    path("login/", views.RateLimitedLoginView.as_view(), name="login"),
     path('logout/', views.logout_view, name='logout'),
     
     # Registration

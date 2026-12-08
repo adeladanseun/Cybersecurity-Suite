@@ -6,16 +6,19 @@ import json
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse, HttpResponse, HttpResponseForbidden, HttpResponseNotAllowed
 from django.db.models import Q, Count
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
 from django.urls import reverse_lazy
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.utils import timezone
+from django.db.models.functions import TruncMonth
+from django.core.cache import cache
+
 
 from .models import Vulnerability, RemediationTask, VulnerabilityNote
 from .forms import VulnerabilityForm, VulnerabilityStatusForm, RemediationTaskForm, VulnerabilityNoteForm
-
+from config.mixins import OwnerScopedQuerysetMixin, OwnerRequiredMixin, owned_by
 
 class VulnerabilityListView(LoginRequiredMixin, ListView):
     """List all vulnerabilities"""
@@ -23,10 +26,11 @@ class VulnerabilityListView(LoginRequiredMixin, ListView):
     model = Vulnerability
     template_name = "vulnerabilities/vuln_list.html"
     context_object_name = "vulnerabilities"
+    owner_field = 'discovered_by'
     paginate_by = 50
 
     def get_queryset(self):
-        queryset = Vulnerability.objects.select_related(
+        queryset = super().get_queryset().select_related(
             "scan", "scan__target", "assigned_to"
         )
 
@@ -88,6 +92,7 @@ class VulnerabilityDetailView(LoginRequiredMixin, DetailView):
     model = Vulnerability
     template_name = 'vulnerabilities/vuln_detail.html'
     context_object_name = 'vuln'
+    owner_field = 'discovered_by'
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -113,53 +118,46 @@ class VulnerabilityCreateView(LoginRequiredMixin, CreateView):
         return super().form_valid(form)
 
 
-class VulnerabilityUpdateView(LoginRequiredMixin, UpdateView):
+class VulnerabilityUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     """Update vulnerability"""
     model = Vulnerability
     form_class = VulnerabilityForm
     template_name = 'vulnerabilities/vuln_form.html'
     success_url = reverse_lazy('vulnerabilities:list')
-    
+
+    def test_func(self):
+        """Owner policy matches TargetUpdateView: owner / assignee / staff."""
+        vuln = self.get_object()
+        u = self.request.user
+        return (
+            u == vuln.discovered_by
+            or u == vuln.assigned_to
+            or u.is_staff
+        )
+
     def form_valid(self, form):
         messages.success(self.request, 'Vulnerability updated successfully.')
         return super().form_valid(form)
 
-
 @login_required
 def vulnerability_dashboard(request):
-    """Vulnerability statistics dashboard"""
-    
-    # Severity distribution
-    severity_counts = Vulnerability.objects.values('severity').annotate(
-        count=Count('id')
-    ).order_by('severity')
-    
-    # Status distribution
-    status_counts = Vulnerability.objects.values('status').annotate(
-        count=Count('id')
-    ).order_by('status')
-    
-    # Priority distribution
-    priority_counts = Vulnerability.objects.values('priority').annotate(
-        count=Count('id')
-    ).order_by('priority')
-    
-    # Recent vulnerabilities
-    recent_vulns = Vulnerability.objects.order_by('-created_at')[:10]
-    
-    # Most affected services
-    affected_services = Vulnerability.objects.values('affected_service').annotate(
+    if request.user.is_staff:
+        qs = Vulnerability.objects.all()
+    else:
+        qs = Vulnerability.objects.filter(discovered_by=request.user)
+
+    # Then every `Vulnerability.objects` reference below becomes `qs`.
+    severity_counts = qs.values('severity').annotate(count=Count('id')).order_by('severity')
+    status_counts = qs.values('status').annotate(count=Count('id')).order_by('status')
+    priority_counts = qs.values('priority').annotate(count=Count('id')).order_by('priority')
+    recent_vulns = qs.order_by('-created_at')[:10]
+    affected_services = qs.values('affected_service').annotate(
         count=Count('id')
     ).exclude(affected_service='').order_by('-count')[:10]
-    
-    # Monthly trend
-    from django.db.models.functions import TruncMonth
-    monthly_trend = Vulnerability.objects.annotate(
-        month=TruncMonth('created_at')
-    ).values('month').annotate(
+    monthly_trend = qs.annotate(month=TruncMonth('created_at')).values('month').annotate(
         count=Count('id')
     ).order_by('month')
-    
+
     context = {
         'severity_counts': list(severity_counts),
         'status_counts': list(status_counts),
@@ -167,31 +165,38 @@ def vulnerability_dashboard(request):
         'recent_vulns': recent_vulns,
         'affected_services': list(affected_services),
         'monthly_trend': list(monthly_trend),
-        'total_vulns': Vulnerability.objects.count(),
-        'open_vulns': Vulnerability.objects.filter(status='open').count(),
-        'critical_vulns': Vulnerability.objects.filter(severity='critical').count(),
-        'high_vulns': Vulnerability.objects.filter(severity='high').count(),
+        'total_vulns': qs.count(),
+        'open_vulns': qs.filter(status='open').count(),
+        'critical_vulns': qs.filter(severity='critical').count(),
+        'high_vulns': qs.filter(severity='high').count(),
     }
-    
     return render(request, 'vulnerabilities/vuln_dashboard.html', context)
-
 
 @login_required
 def update_status(request, pk):
     """Update vulnerability status"""
     vuln = get_object_or_404(Vulnerability, pk=pk)
-    
+
+    u = request.user
+    if not (u == vuln.discovered_by or u == vuln.assigned_to or u.is_staff):
+        return HttpResponseForbidden("Not your vulnerability.")
+
     if request.method == 'POST':
         form = VulnerabilityStatusForm(request.POST, instance=vuln)
         
         if form.is_valid():
-            updated_vuln = form.save()
+            updated_vuln = form.save(commit=False)
             
-            # If status is resolved, set resolved_at
-            if updated_vuln.status == 'resolved' and not updated_vuln.resolved_at:
-                updated_vuln.resolved_at = timezone.now()
-                updated_vuln.resolved_by = request.user
-                updated_vuln.save()
+            if updated_vuln.status == 'resolved':
+                if not updated_vuln.resolved_at:
+                    updated_vuln.resolved_at = timezone.now()
+                    updated_vuln.resolved_by = request.user
+            else:
+                # Clear stale resolution info when reopening
+                updated_vuln.resolved_at = None
+                updated_vuln.resolved_by = None
+
+            updated_vuln.save()
             
             messages.success(request, f'Status updated to {updated_vuln.get_status_display()}')
             
@@ -211,6 +216,9 @@ def update_status(request, pk):
 def add_note(request, pk):
     """Add note to vulnerability"""
     vuln = get_object_or_404(Vulnerability, pk=pk)
+
+    if not owned_by(request.user, vuln, 'discovered_by'):
+        return HttpResponseForbidden("Not your vulnerability.")
     
     if request.method == 'POST':
         form = VulnerabilityNoteForm(request.POST)
@@ -239,6 +247,9 @@ def add_note(request, pk):
 def add_task(request, pk):
     """Add remediation task to vulnerability"""
     vuln = get_object_or_404(Vulnerability, pk=pk)
+
+    if not owned_by(request.user, vuln, 'discovered_by'):
+        return HttpResponseForbidden("Not your vulnerability.")
     
     if request.method == 'POST':
         form = RemediationTaskForm(request.POST)
@@ -259,6 +270,9 @@ def export_vulnerabilities(request):
     import csv
 
     vulns = Vulnerability.objects.select_related('scan', 'scan__target', 'assigned_to')
+
+    if not request.user.is_staff:
+        vulns = vulns.filter(discovered_by=request.user)
 
     # Apply filters
     severity = request.GET.get('severity', '')
@@ -338,25 +352,48 @@ def cve_search(request):
 
 
 @login_required
+@csrf_protect
 def cred_check(request):
-    """Check for default credentials on devices"""
-    import sys
-    from pathlib import Path
+    """
+    Default-credential check — active-attack tool.
 
-    parent_dir = Path(__file__).resolve().parent.parent.parent
-    if str(parent_dir) not in sys.path:
-        sys.path.insert(0, str(parent_dir))
+    T2#15: was GET + any-logged-in-user + unlimited. Now POST + CSRF +
+    staff-only + 5 checks per 15 minutes per user.
+    """
+    if not request.user.is_staff:
+        return HttpResponseForbidden("Staff only.")
 
-    from tools.exploitation import DefaultCredChecker
+    if request.method != "POST":
+        # Render the form; do NOT execute a check on GET.
+        return render(request, "vulnerabilities/cred_check.html", {
+            "result": None, "target": "", "device_type": "router",
+            "device_types": ["router", "camera", "printer", "nas", "switch", "firewall"],
+        })
+
+    # Rate limit: 5 checks / 15 min / user
+    rate_key = f"cred_check:{request.user.pk}"
+    attempts = cache.get(rate_key, 0)
+    if attempts >= 5:
+        return HttpResponse(
+            "Rate limit exceeded (5 checks per 15 minutes). Try again later.",
+            status=429,
+            content_type="text/plain",
+        )
+
+    target = (request.POST.get("target") or "").strip()
+    device_type = (request.POST.get("device_type") or "router").strip()
 
     result = None
-    target = ""
-    device_type = "router"
+    if target:
+        cache.set(rate_key, attempts + 1, timeout=15 * 60)
 
-    if request.GET.get("target"):
-        target = request.GET.get("target")
-        device_type = request.GET.get("device_type", "router")
+        import sys
+        from pathlib import Path
+        parent_dir = Path(__file__).resolve().parent.parent.parent
+        if str(parent_dir) not in sys.path:
+            sys.path.insert(0, str(parent_dir))
 
+        from tools.exploitation import DefaultCredChecker
         checker = DefaultCredChecker()
         result = checker.check_device(target, device_type)
 
@@ -366,5 +403,4 @@ def cred_check(request):
         "device_type": device_type,
         "device_types": ["router", "camera", "printer", "nas", "switch", "firewall"],
     }
-
     return render(request, "vulnerabilities/cred_check.html", context)

@@ -65,6 +65,29 @@ def _get_jinja_env():
 
     return _jinja_env
 
+def _inline_stylesheets(html):
+    """Replace <link rel=stylesheet href="assets/style.css"> with inline <style>."""
+    import re as _re
+
+    css_path = TEMPLATES_DIR / "assets" / "style.css"
+    if not css_path.is_file():
+        return html
+    try:
+        css = css_path.read_text(encoding="utf-8")
+    except OSError:
+        return html
+
+    pattern = _re.compile(
+        r'<link\b[^>]*?'
+        r'rel\s*=\s*["\']stylesheet["\'][^>]*?'
+        r'href\s*=\s*["\'](?:\./)?assets/style\.css["\'][^>]*?>'
+        r'|'
+        r'<link\b[^>]*?'
+        r'href\s*=\s*["\'](?:\./)?assets/style\.css["\'][^>]*?'
+        r'rel\s*=\s*["\']stylesheet["\'][^>]*?>',
+        _re.IGNORECASE,
+    )
+    return pattern.sub(f"<style>\n{css}\n</style>", html)
 
 def _safe_beep(fn_name):
     """notifier.* may error in web contexts — never let that kill the report."""
@@ -220,7 +243,7 @@ class ReportService:
                 "service":   p.service,
                 "product":   p.product,
                 "version":   p.version,
-                "extrainfo": getattr(p, "extrainfo", None),
+                "extrainfo": getattr(p, "extra_info", None),
             }
             for p in ports
         ]
@@ -374,7 +397,7 @@ class ReportService:
             severity_counts[sev] = severity_counts.get(sev, 0) + 1
 
         try:
-            return env.get_template(template_name).render(
+            html = env.get_template(template_name).render(
                 report_type=report.report_type,
                 generated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                 generated_iso=datetime.now().isoformat(),
@@ -387,6 +410,7 @@ class ReportService:
                 scan_metadata=data.get("scan_metadata", {}),
                 risk_score=data.get("risk_score", cls._default_risk()),
             )
+            return _inline_stylesheets(html)
         except Exception as e:
             logger.error(f"Template render failed ({template_name}): {e}")
             return cls._fallback_html(report, data)

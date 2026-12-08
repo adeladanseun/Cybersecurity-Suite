@@ -71,7 +71,8 @@ class Vulnerability(models.Model):
         blank=True,
         related_name='assigned_vulnerabilities'
     )
-    
+
+    # don't add a user field, owner field, as the discovered_by field will serve that purpose. This is to avoid confusion with the scan's owner.
     discovered_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -239,4 +240,5 @@ class VulnerabilityNote(models.Model):
         ordering = ['-created_at']
     
     def __str__(self):
-        return f"Note by {self.author.username} on {self.vulnerability.title}"
+        author = self.author.username if self.author else "deleted user"
+        return f"Note by {author} on {self.vulnerability.title}"

@@ -46,7 +46,7 @@ def _cli(argv=None) -> int:
         json.dump(result, f, indent=2, default=str)
 
     total = (result.get("summary") or {}).get("total_vulnerabilities", 0)
-    by_sev = (result.get("summary") or {}).get("by_severity") or {}
+    by_sev = (result.get("summary") or {}).get("severity_counts") or {}
     breakdown = ", ".join(f"{k}:{v}" for k, v in by_sev.items() if v) or "none"
     print(f"Vulnerability check complete: {total} found ({breakdown})",
           file=sys.stderr)

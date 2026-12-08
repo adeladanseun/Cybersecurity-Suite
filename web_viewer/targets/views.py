@@ -16,16 +16,19 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from .models import Target, TargetGroup, Project
 from .forms import TargetForm, TargetImportForm, TargetGroupForm, ProjectForm
 
+from config.mixins import OwnerScopedQuerysetMixin, OwnerRequiredMixin
 
-class TargetListView(LoginRequiredMixin, ListView):
+
+class TargetListView(LoginRequiredMixin, OwnerScopedQuerysetMixin, ListView):
     """List all targets"""
     model = Target
     template_name = 'targets/target_list.html'
     context_object_name = 'targets'
+    owner_field = 'created_by'
     paginate_by = 20
     
     def get_queryset(self):
-        queryset = Target.objects.filter(is_active=True)
+        queryset = super().get_queryset().filter(is_active=True)
         
         # Search
         search = self.request.GET.get('search', '')
@@ -61,11 +64,12 @@ class TargetListView(LoginRequiredMixin, ListView):
         return context
 
 
-class TargetDetailView(LoginRequiredMixin, DetailView):
+class TargetDetailView(LoginRequiredMixin, OwnerScopedQuerysetMixin, DetailView):
     """View target details"""
     model = Target
     template_name = 'targets/target_detail.html'
     context_object_name = 'target'
+    owner_field = 'created_by'
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -238,6 +242,13 @@ class ProjectDetailView(LoginRequiredMixin, DetailView):
     model = Project
     template_name = 'targets/project_detail.html'
     context_object_name = 'project'
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        u = self.request.user
+        if u.is_staff:
+            return qs
+        return qs.filter(Q(created_by=u) | Q(members=u)).distinct()
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -263,8 +274,11 @@ class ProjectCreateView(LoginRequiredMixin, CreateView):
 
 @login_required
 def api_target_list(request):
-    """API endpoint for targets (AJAX)"""
-    targets = Target.objects.filter(is_active=True).values(
-        'id', 'name', 'address', 'type', 'priority', 'last_scanned'
+    targets = Target.objects.filter(is_active=True)
+    if not request.user.is_staff:
+        targets = targets.filter(created_by=request.user)
+    return JsonResponse(
+        list(targets.values('id', 'name', 'address', 'type', 'priority', 'last_scanned')),
+        safe=False,
     )
-    return JsonResponse(list(targets), safe=False)
+

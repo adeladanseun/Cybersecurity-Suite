@@ -58,7 +58,8 @@ class Target(models.Model):
     is_active = models.BooleanField(default=True)
     
     notes = models.TextField(blank=True)
-    
+
+    # don't add a user field, owner field, as the created_by field will serve that purpose. This is to avoid confusion with the scan's owner.
     created_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
@@ -105,9 +106,8 @@ class Target(models.Model):
     
     def get_vulnerability_count(self):
         """Get number of vulnerabilities found"""
-        return self.scans.filter(
-            results__vulnerabilities__isnull=False
-        ).count()
+        from vulnerabilities.models import Vulnerability
+        return Vulnerability.objects.filter(scan__target=self).count()
 
 
 class TargetGroup(models.Model):

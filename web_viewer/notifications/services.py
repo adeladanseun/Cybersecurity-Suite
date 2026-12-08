@@ -117,17 +117,24 @@ class NotificationService:
         )
     
     @classmethod
-    def notify_all_admins(cls, title, message, notification_type='system', priority='medium', link=''):
-        """Notify all admin users"""
+    def notify_all_admins(cls, title, message, notification_type='system',
+                          priority='medium', link=''):
+        """Notify all admin users — best-effort per admin, never raises."""
         from django.contrib.auth.models import User
-        
+
         admins = User.objects.filter(is_staff=True)
         for admin in admins:
-            cls.create_notification(
-                user=admin,
-                title=title,
-                message=message,
-                notification_type=notification_type,
-                priority=priority,
-                link=link
-            )
+            try:
+                cls.create_notification(
+                    user=admin,
+                    title=title,
+                    message=message,
+                    notification_type=notification_type,
+                    priority=priority,
+                    link=link,
+                )
+            except Exception as e:
+                logger.error(
+                    f"notify_all_admins failed for {admin.username}: {e}",
+                    exc_info=True,
+                )

@@ -29,6 +29,44 @@ class ScanService:
     notifier = Notifier()
 
     @classmethod
+    def _target_as_url(cls, scan):
+        """Return a URL form of the scan's target for web tools.
+
+        DirBuster / TechFingerprint / WebVulnChecker / ParamFuzzer all call
+        is_valid_url() and raise ValidationError on bare IPs/domains.
+        A Target.address may be ip/cidr/domain/url/hostname; only the `url`
+        form is accepted by those tools.
+
+        Rules:
+          - url / starts with http(s)://     → use as-is
+          - ip / domain / hostname           → prefix with the scheme from
+                                               parameters.scheme (default http)
+          - cidr (or any address with "/")   → reject; web scans target one host
+        """
+        from core.exceptions import ScanError
+
+        params = scan.parameters or {}
+        scheme = (params.get("scheme") or "http").lower()
+        if scheme not in ("http", "https"):
+            raise ScanError(
+                f"Invalid scheme {scheme!r}; use 'http' or 'https'"
+            )
+
+        address = scan.target.address
+        ttype = (scan.target.type or "").lower()
+
+        if ttype == "url" or address.startswith(("http://", "https://")):
+            return address
+
+        if ttype == "cidr" or "/" in address:
+            raise ScanError(
+                f"Web scans require a single host, not a CIDR ({address}). "
+                "Create a host-type target (IP, domain, or URL) instead."
+            )
+
+        return f"{scheme}://{address}"
+
+    @classmethod
     def start_scan(cls, scan):
         """
         Start a scan in background thread.
@@ -373,7 +411,7 @@ class ScanService:
         from tools.web_enum import DirBuster
         
         buster = DirBuster()
-        target = scan.target.address
+        target = cls._target_as_url(scan)#scan.target.address
         
         params = scan.parameters or {}
         wordlist = params.get('wordlist')
@@ -394,7 +432,7 @@ class ScanService:
         from tools.web_enum import TechFingerprint
         
         fingerprint = TechFingerprint()
-        target = scan.target.address
+        target = cls._target_as_url(scan)#scan.target.address
         
         results = fingerprint.fingerprint(target)
         
@@ -406,7 +444,7 @@ class ScanService:
         from tools.vuln_checker import WebVulnChecker
         
         checker = WebVulnChecker()
-        target = scan.target.address
+        target = cls._target_as_url(scan)#scan.target.address
         
         params = scan.parameters or {}
         checks = params.get('checks', ['sqli', 'xss', 'headers'])
@@ -421,7 +459,7 @@ class ScanService:
         from tools.web_enum import ParamFuzzer
         
         fuzzer = ParamFuzzer()
-        target = scan.target.address
+        target = cls._target_as_url(scan)#scan.target.address
         
         params = scan.parameters or {}
         param_list = params.get('params')
@@ -505,12 +543,12 @@ class ScanService:
                     scan=scan,
                     cve_id=vuln_data.get("cve", vuln_data.get("cve_id", "")),
                     title=vuln_data.get(
-                        "title", vuln_data.get("description", "Unknown")
+                        "title", vuln_data.get("description", "Unknown Vulnerability")
                     ),
                     defaults={
                         "description": vuln_data.get("description", ""),
                         "severity": vuln_data.get("severity", "medium"),
-                        "cvss_score": vuln_data.get("cvss_score"),
+                        "cvss_score": vuln_data.get("cvss_score") or vuln_data.get("cvss"),
                         "affected_service": vuln_data.get(
                             "service", vuln_data.get("product", "")
                         ),

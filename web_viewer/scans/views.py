@@ -6,7 +6,7 @@ import json
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponseForbidden
 from django.db.models import Q
 from django.views.generic import ListView, DetailView, CreateView
 from django.urls import reverse_lazy
@@ -17,17 +17,19 @@ from .models import Scan, ScheduledScan
 from .forms import ScanForm, QuickScanForm, ScheduledScanForm
 from .services import ScanService
 from targets.models import Target
+from config.mixins import OwnerScopedQuerysetMixin, OwnerRequiredMixin, owned_by
 
 
-class ScanListView(LoginRequiredMixin, ListView):
+class ScanListView(LoginRequiredMixin, OwnerScopedQuerysetMixin, ListView):
     """List all scans"""
     model = Scan
     template_name = 'scans/scan_list.html'
     context_object_name = 'scans'
     paginate_by = 20
+    owner_field = 'initiated_by'
     
     def get_queryset(self):
-        queryset = Scan.objects.all()
+        queryset = super().get_queryset()#Scan.objects.all()
         
         # Filter by status
         status = self.request.GET.get('status', '')
@@ -64,6 +66,7 @@ class ScanDetailView(LoginRequiredMixin, DetailView):
     model = Scan
     template_name = 'scans/scan_detail.html'
     context_object_name = 'scan'
+    owner_field = 'initiated_by'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -164,6 +167,9 @@ def quick_scan(request):
 def scan_progress(request, pk):
     """Get scan progress (AJAX endpoint)"""
     scan = get_object_or_404(Scan, pk=pk)
+
+    if not owned_by(request.user, scan, 'initiated_by'):
+        return HttpResponseForbidden("You do not have permission to view this scan's progress.")
     
     data = {
         'status': scan.status,
@@ -178,6 +184,10 @@ def scan_progress(request, pk):
 def scan_results(request, pk):
     """View scan results"""
     scan = get_object_or_404(Scan, pk=pk)
+
+    u = request.user
+    if not (u == scan.initiated_by or u.is_staff):
+        return HttpResponseForbidden("Not your scan.")
     
     results = None
     if scan.results_file:
@@ -199,6 +209,10 @@ def scan_results(request, pk):
 def cancel_scan(request, pk):
     """Cancel a running scan"""
     scan = get_object_or_404(Scan, pk=pk)
+
+    u = request.user
+    if not (u == scan.initiated_by or u.is_staff):
+        return HttpResponseForbidden("Not your scan.")
     
     if request.method == 'POST':
         if scan.is_active():
@@ -219,9 +233,10 @@ class ScheduledScanListView(LoginRequiredMixin, ListView):
     model = ScheduledScan
     template_name = 'scans/scan_schedule.html'
     context_object_name = 'scheduled_scans'
+    owner_field = 'created_by'
     
     def get_queryset(self):
-        return ScheduledScan.objects.filter(is_active=True)
+        return super().get_queryset().filter(is_active=True)#ScheduledScan.objects.filter(is_active=True)
 
 
 class ScheduledScanCreateView(LoginRequiredMixin, CreateView):
@@ -241,6 +256,10 @@ class ScheduledScanCreateView(LoginRequiredMixin, CreateView):
 def toggle_schedule(request, pk):
     """Toggle scheduled scan active status"""
     scheduled = get_object_or_404(ScheduledScan, pk=pk)
+
+    if not owned_by(request.user, scheduled, 'created_by'):
+        return HttpResponseForbidden("Not your scheduled scan.")
+
     scheduled.is_active = not scheduled.is_active
     scheduled.save()
     
@@ -268,7 +287,11 @@ def compare_scans(request):
     if request.GET.get('scan1') and request.GET.get('scan2'):
         scan1 = get_object_or_404(Scan, pk=request.GET.get('scan1'))
         scan2 = get_object_or_404(Scan, pk=request.GET.get('scan2'))
-        
+
+        u = request.user
+        if not (owned_by(u, scan1, 'initiated_by') and owned_by(u, scan2, 'initiated_by')):
+            return HttpResponseForbidden("You do not have permission to compare these scans.")
+
         # Load results from JSON files
         data1 = None
         data2 = None

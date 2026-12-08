@@ -99,14 +99,28 @@ case "$1" in
             exit 1
         fi
         
-        IFS=',' read -ra FORMAT_ARRAY <<< "$FORMATS"
+        # IFS=',' read -ra FORMAT_ARRAY <<< "$FORMATS"
         
-        python3 -m tools.report_builder.generator \
+        # python3 -m tools.report_builder.generator \
+        #     "$INPUT_FILE" \
+        #     --report-type "$REPORT_TYPE" \
+        #     --formats "${FORMAT_ARRAY[@]}" \
+        #     --output "$OUTPUT_DIR" \
+        #     ${REPORT_NAME:+--name "$REPORT_NAME"}
+                # tools.report_builder.cli takes:
+        #   positional input
+        #   --formats "html,csv,txt,json"  (ONE comma-separated arg)
+        #   --output-dir DIR                (NOT --output)
+        #   --name NAME                     (optional)
+        REPORT_ARGS=()
+        [ -n "$REPORT_NAME" ] && REPORT_ARGS=(--name "$REPORT_NAME")
+
+        python3 -m tools.report_builder.cli \
             "$INPUT_FILE" \
             --report-type "$REPORT_TYPE" \
-            --formats "${FORMAT_ARRAY[@]}" \
-            --output "$OUTPUT_DIR" \
-            ${REPORT_NAME:+--name "$REPORT_NAME"}
+            --formats "$FORMATS" \
+            --output-dir "$OUTPUT_DIR" \
+            "${REPORT_ARGS[@]}"
         ;;
         
     update)

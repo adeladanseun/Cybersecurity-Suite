@@ -50,7 +50,7 @@ INSTALLED_APPS = [
     'vulnerabilities',
 
     'api',
-    'notifications',
+    'notifications.apps.NotificationsConfig',
     'dashboard',
 ]
 
@@ -78,6 +78,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'notifications.context_processors.unread_notifications',
             ],
             'libraries': {
                 'inline_static': 'templatetags.inline_static',

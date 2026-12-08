@@ -1,82 +1,53 @@
-{% extends 'base.html' %}
-
-{% block title %}Notifications - CyberSecurity Suite{% endblock %}
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
 
 {% block content %}
 <div class="container">
-    <div class="row mb-4">
-        <div class="col-md-6">
-            <h1>
-                <i class="fas fa-bell me-2"></i>Notifications
-            </h1>
-        </div>
-        <div class="col-md-6 text-end">
-            <a href="{% url 'notifications:mark_all_read' %}" class="btn btn-outline-secondary">
-                <i class="fas fa-check-double me-1"></i>Mark All Read
-            </a>
-            <a href="{% url 'notifications:settings' %}" class="btn btn-outline-primary">
-                <i class="fas fa-cog me-1"></i>Settings
-            </a>
-        </div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="h3 mb-0">Notifications</h1>
+        {% if unread_count %}
+        <form method="post" action="{% url 'notifications:mark_all_read' %}" class="mb-0">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary">Mark all read</button>
+        </form>
+        {% endif %}
     </div>
-    
-    <div class="card shadow-sm">
-        <div class="card-body">
-            {% for notification in notifications %}
-            <div class="notification-item d-flex align-items-start p-3 border-bottom {% if not notification.is_read %}bg-light{% endif %}">
-                <div class="me-3">
-                    <span class="badge {{ notification.get_priority_badge_class }}">
-                        <i class="fas fa-{{ notification.notification_type }}"></i>
-                    </span>
+
+    <p class="text-muted small">{{ unread_count }} unread of {{ total_count }} total</p>
+
+    {% if notifications %}
+    <div class="list-group">
+        {% for n in notifications %}
+        <a href="{{ n.link|default:'#' }}"
+           class="list-group-item list-group-item-action
+                  {% if not n.is_read %}list-group-item-light fw-semibold{% endif %}">
+            <div class="d-flex justify-content-between">
+                <div>
+                    <span class="badge {{ n.get_priority_badge_class }} me-2">{{ n.priority|upper }}</span>
+                    {{ n.title }}
                 </div>
-                <div class="flex-grow-1">
-                    <div class="d-flex justify-content-between">
-                        <strong>{{ notification.title }}</strong>
-                        {% if not notification.is_read %}
-                        <a href="{% url 'notifications:mark_read' notification.id %}" class="text-primary">
-                            <i class="fas fa-check"></i> Mark Read
-                        </a>
-                        {% endif %}
-                    </div>
-                    <p class="mb-1">{{ notification.message }}</p>
-                    <small class="text-muted">{{ notification.created_at|date:"Y-m-d H:i" }} ({{ notification.created_at|timesince }} ago)</small>
-                    
-                    {% if notification.link %}
-                    <a href="{{ notification.link }}" class="btn btn-sm btn-outline-primary mt-2">View</a>
-                    {% endif %}
-                </div>
+                <small class="text-muted">{{ n.created_at|date:"M j, H:i" }}</small>
             </div>
-            {% empty %}
-            <div class="text-center text-muted py-5">
-                <i class="fas fa-bell-slash fa-4x mb-3"></i>
-                <p class="lead">No notifications</p>
-            </div>
-            {% endfor %}
-        </div>
+            <div class="small mt-1">{{ n.message }}</div>
+        </a>
+        {% endfor %}
     </div>
-    
+
     {% if is_paginated %}
-    <nav class="mt-4">
-        <ul class="pagination justify-content-center">
+    <nav class="mt-3">
+        <ul class="pagination">
             {% if page_obj.has_previous %}
-            <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.previous_page_number }}">&laquo;</a>
-            </li>
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>
             {% endif %}
-            
-            {% for num in page_obj.paginator.page_range %}
-            <li class="page-item {% if page_obj.number == num %}active{% endif %}">
-                <a class="page-link" href="?page={{ num }}">{{ num }}</a>
-            </li>
-            {% endfor %}
-            
+            <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
             {% if page_obj.has_next %}
-            <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.next_page_number }}">&raquo;</a>
-            </li>
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>
             {% endif %}
         </ul>
     </nav>
+    {% endif %}
+    {% else %}
+    <p class="text-muted">No notifications yet.</p>
     {% endif %}
 </div>
 {% endblock %}

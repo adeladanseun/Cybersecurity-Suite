@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 # Add parent directory to path
-parent_dir = Path(__file__).resolve().parent.parent.parent
-if str(parent_dir) not in sys.path:
-    sys.path.insert(0, str(parent_dir))
+# parent_dir = Path(__file__).resolve().parent.parent.parent
+# if str(parent_dir) not in sys.path:
+#     sys.path.insert(0, str(parent_dir))
 
 from core.logger import get_logger
 
@@ -20,30 +20,44 @@ class NotificationService:
     """Service for creating and managing notifications"""
     
     @classmethod
-    def create_notification(cls, user, title, message, notification_type='system', 
+    def create_notification(cls, user, title, message, notification_type='system',
                            priority='medium', link=''):
         """
-        Create a notification for a user.
-        
-        Args:
-            user: User instance
-            title: Notification title
-            message: Notification message
-            notification_type: Type of notification
-            priority: Priority level
-            link: Optional link
+        Create a notification for a user — respecting their preferences.
+
+        System notifications always create (no preference category exists
+        for them). Every other type is gated on the matching notify_on_* flag.
         """
-        from notifications.models import Notification
-        
+        from notifications.models import Notification, NotificationPreference
+
+        # Map notification_type → preference field name
+        pref_map = {
+            'scan_complete':       'notify_on_scan_complete',
+            'scan_failed':         'notify_on_scan_failed',
+            'vulnerability_found': 'notify_on_vulnerability',
+            'report_ready':        'notify_on_report',
+        }
+
+        # Check prefs; system and target_added bypass
+        pref_field = pref_map.get(notification_type)
+        if pref_field:
+            prefs, _ = NotificationPreference.objects.get_or_create(user=user)
+            if not getattr(prefs, pref_field, True):
+                logger.debug(
+                    f"Skipped notification ({notification_type}) for "
+                    f"{user.username}: preference disabled"
+                )
+                return None
+
         notification = Notification.objects.create(
             user=user,
             title=title,
             message=message,
             notification_type=notification_type,
             priority=priority,
-            link=link
+            link=link,
         )
-        
+
         logger.info(f"Notification created for {user.username}: {title}")
         return notification
     

@@ -89,10 +89,14 @@
             <ul class="navbar-nav align-items-lg-center gap-lg-1">
                 <li class="nav-item">
                     <a class="nav-link cs-icon-btn position-relative"
-                       href="{% url 'notifications:list' %}" title="Notifications">
+                    href="{% url 'notifications:list' %}" title="Notifications">
                         <i class="fas fa-bell"></i>
                         <span class="badge bg-danger cs-badge"
-                              id="notification-badge" style="display: none;">0</span>
+                            id="notification-badge"
+                            data-endpoint="{% url 'notifications:unread_count' %}"
+                            style="{% if not unread_count %}display:none{% endif %}">
+                            {{ unread_count|default:0 }}
+                        </span>
                     </a>
                 </li>
 

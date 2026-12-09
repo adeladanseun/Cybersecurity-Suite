@@ -8,7 +8,7 @@ import sys
 import ipaddress
 from datetime import datetime
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
+#sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
 from core.file_manager import FileManager
 from core.validator import is_valid_cidr, is_private_ip, is_valid_ip
@@ -30,15 +30,15 @@ class ARPScanner:
     
     def __init__(self, output_dir=None):
         """Initialize ARP scanner."""
+        self.logger = get_logger("arp_scanner")
+
         if not SCAPY_AVAILABLE:
-            self.logger = get_logger("arp_scanner")
             self.logger.warning("scapy not installed. ARP scanning disabled.")
             self.logger.warning("Install with: pip install scapy")
             self.scapy_available = False
         else:
             self.scapy_available = True
-        
-        self.logger = get_logger("arp_scanner")
+
         self.notifier = Notifier()
         self.fm = FileManager()
         

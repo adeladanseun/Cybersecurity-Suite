@@ -460,8 +460,11 @@ class ReportGenerator:
                 'risk_score':      self._safe_risk_score(data),
             }
 
+            from core.css_inline import inline_stylesheets
             html = template.render(**template_data)
-            return self._inline_stylesheets(html)
+            return inline_stylesheets(
+                html, os.path.join(self.template_dir, "assets", "style.css"),
+            )
 
         except Exception as e:
             self.logger.warning(
@@ -477,7 +480,6 @@ class ReportGenerator:
 
         css_path = os.path.join(self.template_dir, 'assets', 'style.css')
         if not os.path.isfile(css_path):
-            print('The css is a file...')
             self.logger.debug(f"No stylesheet at {css_path}")
             self._css_cache = ''
             return self._css_cache
@@ -530,30 +532,10 @@ class ReportGenerator:
         return new_html
 
     def _extract_findings(self, data):
-        """Extract findings from various data formats."""
-        findings = []
-        
-        # Direct findings list
-        if 'findings' in data:
-            findings.extend(data['findings'])
-        
-        # Port-based findings
-        if 'ports' in data:
-            for port in data['ports']:
-                if port.get('state') == 'open':
-                    findings.append({
-                        'target': port.get('host', data.get('scan_metadata', {}).get('target', 'N/A')),
-                        'port': port.get('port'),
-                        'service': port.get('service', 'unknown'),
-                        'type': 'open_port',
-                        'severity': 'info',
-                        'title': f"Open Port: {port.get('port')}/{port.get('protocol', 'tcp')}",
-                        'description': f"Port {port.get('port')} is open running {port.get('service', 'unknown')} "
-                                      f"{port.get('product', '')} {port.get('version', '')}",
-                        'remediation': 'Review if this port needs to be publicly accessible'
-                    })
-        
-        return findings
+        """Extract findings — delegates to the shared collector so the
+        report tables and the risk score agree on what counts."""
+        from tools.report_builder.risk_calculator import collect_findings
+        return collect_findings(data)
     
     def _calculate_overall_risk(self, data):
         """Calculate overall risk score from data."""

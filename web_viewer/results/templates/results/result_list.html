@@ -11,7 +11,7 @@
             </h1>
         </div>
         <div class="col-md-6 text-end">
-            <a href="{% url 'results:export_csv' %}?severity={{ request.GET.severity }}&result_type={{ request.GET.result_type }}" 
+            <a href="{% url 'vulnerabilities:export_csv' %}?severity={{ request.GET.severity }}&result_type={{ request.GET.result_type }}" 
                class="btn btn-success">
                 <i class="fas fa-download me-1"></i>Export CSV
             </a>

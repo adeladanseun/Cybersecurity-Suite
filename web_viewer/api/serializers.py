@@ -6,7 +6,7 @@ from rest_framework import serializers
 from django.contrib.auth.models import User
 from targets.models import Target, TargetGroup, Project
 from scans.models import Scan, ScheduledScan
-from results.models import ScanResult, PortResult, VulnerabilityResult
+from results.models import ScanResult, PortResult
 from reports.models import Report
 from vulnerabilities.models import Vulnerability
 
@@ -123,15 +123,6 @@ class VulnerabilitySerializer(serializers.ModelSerializer):
                   'created_at', 'updated_at', 'resolved_at']
         read_only_fields = ['id', 'created_at', 'updated_at', 'resolved_at']
 
-
-class VulnerabilityResultSerializer(serializers.ModelSerializer):
-    """Vulnerability result serializer"""
-    
-    class Meta:
-        model = VulnerabilityResult
-        fields = ['id', 'scan', 'cve_id', 'title', 'severity', 'cvss_score',
-                  'affected_service', 'port', 'status', 'created_at']
-        read_only_fields = ['id', 'created_at']
 
 
 class ReportSerializer(serializers.ModelSerializer):

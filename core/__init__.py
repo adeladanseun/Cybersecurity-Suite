@@ -48,7 +48,6 @@ from core.notifier import Notifier
 
 from core.file_manager import FileManager
 
-from core.database import Database
 
 __all__ = [
     # Version
@@ -94,6 +93,4 @@ __all__ = [
     # File Manager
     'FileManager',
     
-    # Database
-    'Database'
 ]

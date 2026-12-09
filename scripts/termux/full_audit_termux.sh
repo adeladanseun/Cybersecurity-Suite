@@ -65,7 +65,7 @@ print_info "Step 1: Network Discovery..."
 
 DISCOVERY_OUT="data/intermediate/${AUDIT_NAME:-scan}_discovery.json"
 
-if python3 -m tools.network_discovery.cli "$TARGET_FILE" --output "$DISCOVERY_OUT"; then
+if python3 -m tools.cli discover "$TARGET_FILE" --output "$DISCOVERY_OUT"; then
     print_success "Network discovery complete"
 else
     rc=$?
@@ -89,7 +89,7 @@ echo ""
 echo "Running ${SCAN_MODE} scan"
 echo ""
 
-if python3 -m tools.port_scanner.cli "$TARGET_FILE" \
+if python3 -m tools.cli scan "$TARGET_FILE" \
         --mode "$SCAN_MODE" \
         --audit-name "${AUDIT_NAME:-scan}" \
         --combined-output "$SCAN_OUT" \
@@ -116,7 +116,7 @@ if [ ! -f "$SCAN_IN" ]; then
     exit 1
 fi
 
-if python3 -m tools.vuln_checker.cli "$SCAN_IN" --output "$VULN_OUT"; then
+if python3 -m tools.cli vulns "$SCAN_IN" --output "$VULN_OUT"; then
     print_success "Vulnerability check complete"
 else
     rc=$?
@@ -147,7 +147,7 @@ INCLUDE_ARGS=()
 [ -f "$SCAN_IN" ] && INCLUDE_ARGS+=("--include" "$SCAN_IN")
 [ -f "$DISC_IN" ] && INCLUDE_ARGS+=("--include" "$DISC_IN")
 
-if python3 -m tools.report_builder.cli "$VULN_IN" \
+if python3 -m tools.cli report "$VULN_IN" \
         "${INCLUDE_ARGS[@]}" \
         --output-dir "$REPORT_DIR" \
         --report-type full \

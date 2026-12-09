@@ -3,11 +3,11 @@ Background task definitions for scans
 Using threading for now, can be migrated to Celery later
 """
 
-import logging
 from datetime import datetime, timedelta
 from django.utils import timezone
 
-logger = logging.getLogger(__name__)
+from core.logger import get_logger
+logger = get_logger("scans_tasks")
 
 
 def check_scheduled_scans():

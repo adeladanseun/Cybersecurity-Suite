@@ -11,7 +11,7 @@ import ipaddress
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
+#sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
 from core.file_manager import FileManager
 from core.validator import is_valid_cidr, is_valid_ip_range, is_valid_ip, is_private_ip
@@ -64,9 +64,6 @@ class NetworkDiscovery:
         self.fm.ensure_dir(self.output_dir)
         
         # Initialize scanners
-        self.arp_scanner = ARPScanner(output_dir=self.output_dir)
-        self.network_mapper = NetworkMapper(output_dir=self.output_dir)
-
         self.arp_scanner = ARPScanner(output_dir=self.output_dir)
         self.network_mapper = NetworkMapper(output_dir=self.output_dir)
 

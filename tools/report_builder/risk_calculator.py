@@ -9,6 +9,41 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../.
 
 from core.logger import get_logger
 
+def collect_findings(data):
+    """
+    Canonical findings list — single source of truth for both the report
+    tables and the risk scorer.
+
+    If `data['findings']` is populated (web path — ScanService._process_results_to_db
+    writes them, then reports/services._prepare_report_data preserves them), use
+    that list verbatim. If it's empty (CLI path where a vuln-less scan JSON is
+    reported directly), synthesize an info finding per open port so the report
+    is at least populated.
+    """
+    findings = data.get("findings")
+    if findings:
+        return list(findings)
+
+    synthesized = []
+    for port in data.get("ports", []):
+        if port.get("state") != "open":
+            continue
+        synthesized.append({
+            "target": port.get("host",
+                              (data.get("scan_metadata") or {}).get("target", "N/A")),
+            "port": port.get("port"),
+            "service": port.get("service", "unknown"),
+            "type": "open_port",
+            "severity": "info",
+            "title": f"Open Port: {port.get('port')}/{port.get('protocol', 'tcp')}",
+            "description": (
+                f"Port {port.get('port')} is open running "
+                f"{port.get('service', 'unknown')} "
+                f"{port.get('product', '')} {port.get('version', '')}"
+            ).strip(),
+            "remediation": "Review if this port needs to be publicly accessible",
+        })
+    return synthesized
 
 class RiskCalculator:
     """Calculate risk scores for security findings."""
@@ -209,13 +244,12 @@ class RiskCalculator:
         return False
     
     def _calculate_findings_score(self, data):
-        """Calculate score from finding severities."""
+        """Score from finding severities — uses the same findings list the
+        report tables display."""
         score = 0
-        
-        for finding in data.get('findings', []):
+        for finding in collect_findings(data):
             severity = finding.get('severity', 'info').lower()
             score += self.SEVERITY_WEIGHTS.get(severity, 1) * 2
-        
         return min(score, 40)
     
     def _score_to_level(self, score):

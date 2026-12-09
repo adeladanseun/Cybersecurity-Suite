@@ -12,13 +12,13 @@ from django.db.models import Count, Q
 from .serializers import (
     UserSerializer, TargetSerializer, TargetGroupSerializer, ProjectSerializer,
     ScanSerializer, ScheduledScanSerializer, PortResultSerializer,
-    VulnerabilitySerializer, VulnerabilityResultSerializer, ReportSerializer,
+    VulnerabilitySerializer, ReportSerializer,
     ScanResultSerializer
 )
 from .permissions import IsOwnerOrReadOnly, IsAdminOrReadOnly
 from targets.models import Target, TargetGroup, Project
 from scans.models import Scan, ScheduledScan
-from results.models import ScanResult, PortResult, VulnerabilityResult
+from results.models import ScanResult, PortResult
 from reports.models import Report
 from vulnerabilities.models import Vulnerability
 from django.contrib.auth.models import User
@@ -173,12 +173,6 @@ class VulnerabilityViewSet(viewsets.ModelViewSet):
         
         return queryset
 
-
-class VulnerabilityResultViewSet(viewsets.ReadOnlyModelViewSet):
-    """API endpoint for vulnerability results"""
-    queryset = VulnerabilityResult.objects.all()
-    serializer_class = VulnerabilityResultSerializer
-    permission_classes = [permissions.IsAuthenticated]
 
 
 class ReportViewSet(viewsets.ModelViewSet):

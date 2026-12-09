@@ -159,13 +159,13 @@ fi
 
 echo ""
 
-# Step 6: Initialize Database
-print_info "Step 6: Initializing database..."
+# Step 6: Initialize database
+print_info "Step 6: Initializing Django database..."
 
-if python3 -c "from core.database import Database; db = Database(); db.init_database()" 2>/dev/null; then
-    print_success "Database initialized"
+if [ -f "web_viewer/manage.py" ] && python3 web_viewer/manage.py migrate --noinput 2>/dev/null; then
+    print_success "Django database initialized"
 else
-    print_warning "Database initialization skipped (core module not found)"
+    print_warning "Database initialization skipped (web_viewer not found)"
 fi
 
 echo ""

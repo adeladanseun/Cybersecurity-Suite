@@ -12,9 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 # Ensure project root is on sys.path so tools.* and core.* import cleanly
-parent_dir = Path(__file__).resolve().parent.parent.parent
-if str(parent_dir) not in sys.path:
-    sys.path.insert(0, str(parent_dir))
+
 
 from django.conf import settings
 from django.db import close_old_connections
@@ -23,13 +21,15 @@ from django.utils import timezone
 from core.logger import get_logger
 from core.notifier import Notifier
 
-from results.models import ScanResult, PortResult, VulnerabilityResult
+from results.models import ScanResult, PortResult
+from vulnerabilities.models import Vulnerability
+from django.conf import settings
 
 logger = get_logger("web_reports")
 notifier = Notifier()
 
 # Where the CLI's templates live
-TEMPLATES_DIR = parent_dir / "tools" / "report_builder" / "templates"
+TEMPLATES_DIR = settings.PARENT_DIR / "tools" / "report_builder" / "templates"
 
 # Lazy-initialised Jinja environment (built on first use, thread-safe enough
 # for our purposes: the assignment is atomic on CPython)
@@ -65,29 +65,6 @@ def _get_jinja_env():
 
     return _jinja_env
 
-def _inline_stylesheets(html):
-    """Replace <link rel=stylesheet href="assets/style.css"> with inline <style>."""
-    import re as _re
-
-    css_path = TEMPLATES_DIR / "assets" / "style.css"
-    if not css_path.is_file():
-        return html
-    try:
-        css = css_path.read_text(encoding="utf-8")
-    except OSError:
-        return html
-
-    pattern = _re.compile(
-        r'<link\b[^>]*?'
-        r'rel\s*=\s*["\']stylesheet["\'][^>]*?'
-        r'href\s*=\s*["\'](?:\./)?assets/style\.css["\'][^>]*?>'
-        r'|'
-        r'<link\b[^>]*?'
-        r'href\s*=\s*["\'](?:\./)?assets/style\.css["\'][^>]*?'
-        r'rel\s*=\s*["\']stylesheet["\'][^>]*?>',
-        _re.IGNORECASE,
-    )
-    return pattern.sub(f"<style>\n{css}\n</style>", html)
 
 def _safe_beep(fn_name):
     """notifier.* may error in web contexts — never let that kill the report."""
@@ -252,7 +229,7 @@ class ReportService:
         )
 
         # Vulnerabilities → findings
-        vulns = list(VulnerabilityResult.objects.filter(scan=scan))
+        vulns = list(Vulnerability.objects.filter(scan=scan))
         data["vulnerabilities"] = [
             {
                 "cve":         v.cve_id,
@@ -410,7 +387,11 @@ class ReportService:
                 scan_metadata=data.get("scan_metadata", {}),
                 risk_score=data.get("risk_score", cls._default_risk()),
             )
-            return _inline_stylesheets(html)
+
+            from core.css_inline import inline_stylesheets
+            return inline_stylesheets(
+                html, str(TEMPLATES_DIR / "assets" / "style.css"),
+                )
         except Exception as e:
             logger.error(f"Template render failed ({template_name}): {e}")
             return cls._fallback_html(report, data)

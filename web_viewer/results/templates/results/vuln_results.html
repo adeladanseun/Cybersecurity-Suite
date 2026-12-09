@@ -106,7 +106,7 @@
                                 <span class="badge bg-{{ vuln.status }}">{{ vuln.get_status_display }}</span>
                             </td>
                             <td>
-                                <a href="{% url 'results:vuln_detail' vuln.id %}" class="btn btn-sm btn-outline-primary">
+                                <a href="{% url 'vulnerabilities.detail' vuln.id %}" class="btn btn-sm btn-outline-primary">
                                     <i class="fas fa-eye"></i>
                                 </a>
                             </td>

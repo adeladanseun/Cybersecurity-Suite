@@ -208,8 +208,8 @@ class PortScanner:
                     target=target, tool="nmap"
                 )
 
-            # --- database (best-effort, unchanged) -----------------------------
-            self._save_to_database(target, target_info, results, duration)
+            # --- database persistence now server side -----------------------------
+            #self._save_to_database(target, target_info, results, duration)
 
             log_scan_complete(self.logger, target, f"port_scanner_{scan_type}", duration)
             try:
@@ -379,42 +379,6 @@ class PortScanner:
 
         return results
 
-    def _save_to_database(self, target, target_info, results, duration):
-        """Save scan results to database if available."""
-        try:
-            from core.database import Database
-            db = Database()
-
-            scan_id = db.insert_scan(
-                target=target,
-                tool_name="port_scanner",
-                target_type=target_info['type'],
-                status="completed",
-                output_file=results.get('json_file', ''),
-                summary=f"Found {results['summary']['total_open_ports']} open ports"
-            )
-
-            # Insert findings for each open port
-            for port_info in results.get('ports', []):
-                db.insert_finding(
-                    scan_id=scan_id,
-                    target=target,
-                    finding_type="open_port",
-                    severity="info",
-                    title=f"Port {port_info['port']} open - {port_info.get('service', 'unknown')}",
-                    port=port_info['port'],
-                    service=port_info.get('service', ''),
-                    description=f"State: {port_info['state']}, "
-                               f"Product: {port_info.get('product', 'N/A')} "
-                               f"Version: {port_info.get('version', 'N/A')}"
-                )
-
-            db.update_scan_status(scan_id, "completed", duration=duration)
-
-        except ImportError:
-            self.logger.debug("Database module not available, skipping DB storage")
-        except Exception as e:
-            self.logger.warning(f"Failed to save to database: {e}")
 
     def is_tool_available(self):
         """Check if scanning tools are available."""

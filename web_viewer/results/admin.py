@@ -3,7 +3,7 @@ Admin configuration for results app
 """
 
 from django.contrib import admin
-from .models import ScanResult, PortResult, VulnerabilityResult
+from .models import ScanResult, PortResult
 
 
 @admin.register(ScanResult)
@@ -21,10 +21,3 @@ class PortResultAdmin(admin.ModelAdmin):
     search_fields = ['scan__target__name', 'service', 'product']
     readonly_fields = ['id']
 
-
-@admin.register(VulnerabilityResult)
-class VulnerabilityResultAdmin(admin.ModelAdmin):
-    list_display = ['id', 'scan', 'cve_id', 'severity', 'cvss_score', 'status']
-    list_filter = ['severity', 'status']
-    search_fields = ['cve_id', 'title', 'affected_service']
-    readonly_fields = ['id']

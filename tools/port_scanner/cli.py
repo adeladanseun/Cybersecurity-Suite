@@ -4,7 +4,6 @@ import json
 import sys
 from datetime import datetime
 
-from .scanner import PortScanner
 
 # ---------------------------------------------------------------------------
 # CLI entry point
@@ -62,6 +61,7 @@ def _cli(argv=None):
         scr       = args.script_scan
 
     # ── run scans ──────────────────────────────────────────────────────
+    from .scanner import PortScanner
     scanner = PortScanner(output_dir=args.output_dir)
     combined = {
         "scan_metadata": {

@@ -77,12 +77,6 @@ class ScanDetailView(LoginRequiredMixin, DetailView):
         # Calculate risk score if results exist
         if context["results"]:
             try:
-                import sys
-                from pathlib import Path
-
-                parent_dir = Path(__file__).resolve().parent.parent.parent
-                if str(parent_dir) not in sys.path:
-                    sys.path.insert(0, str(parent_dir))
 
                 from tools.report_builder import RiskCalculator
 
@@ -95,7 +89,9 @@ class ScanDetailView(LoginRequiredMixin, DetailView):
 
                 context["risk"] = calculator.calculate_risk_score(risk_data)
             except Exception as e:
-                print(f"Risk calculation error: {e}")
+                self.request.user  # no-op to keep the `e` binding (or use logger)
+                from core.logger import get_logger
+                get_logger("scans_views").debug(f"risk calculation error: {e}")
                 context["risk"] = None
         else:
             context["risk"] = None
@@ -271,11 +267,11 @@ def toggle_schedule(request, pk):
 @login_required
 def compare_scans(request):
     """Compare two scans"""
-    import sys
-    from pathlib import Path
-    parent_dir = Path(__file__).resolve().parent.parent.parent
-    if str(parent_dir) not in sys.path:
-        sys.path.insert(0, str(parent_dir))
+    # import sys
+    # from pathlib import Path
+    # parent_dir = Path(__file__).resolve().parent.parent.parent
+    # if str(parent_dir) not in sys.path:
+    #     sys.path.insert(0, str(parent_dir))
     
     from tools.port_scanner import ScanDiffer
     import json as json_module

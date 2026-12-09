@@ -78,10 +78,9 @@ print_info "Step 6: Cleaning up..."
 cleanup_temp "data/temp" 7
 rotate_logs "logs" 30
 
-# Vacuum database
-if [ -f "data/databases/cybersec_suite.sqlite" ]; then
-    python3 -c "from core.database import Database; db = Database(); db.vacuum()" 2>/dev/null
-    print_success "Database optimized"
+# Vacuum the single (Django) database
+if [ -f "web_viewer/db.sqlite3" ]; then
+    sqlite3 web_viewer/db.sqlite3 "VACUUM;" 2>/dev/null && print_success "Database optimized"
 fi
 
 print_success "Cleanup complete"

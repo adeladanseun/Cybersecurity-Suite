@@ -88,24 +88,31 @@ class ScanDiffer:
         )
         
         return diff
-    
+
     def _build_port_map(self, scan_data):
-        """Build port-to-data mapping from scan results."""
+        """
+        Build port-to-data mapping keyed by (host, port, protocol) so that
+        multi-host combined JSON doesn't collapse multiple hosts' port 80
+        into one entry.
+        """
         port_map = {}
-        
         for port in scan_data.get('ports', []):
-            if port.get('state') == 'open':
-                port_num = port.get('port')
-                port_map[port_num] = {
-                    'port': port_num,
-                    'protocol': port.get('protocol', ''),
-                    'service': port.get('service', ''),
-                    'product': port.get('product', ''),
-                    'version': port.get('version', ''),
-                    'host': port.get('host', ''),
-                    'extrainfo': port.get('extrainfo', '')
-                }
-        
+            if port.get('state') != 'open':
+                continue
+            key = (
+                port.get('host', ''),
+                port.get('port'),
+                port.get('protocol', ''),
+            )
+            port_map[key] = {
+                'host':      port.get('host', ''),
+                'port':      port.get('port'),
+                'protocol':  port.get('protocol', ''),
+                'service':   port.get('service', ''),
+                'product':   port.get('product', ''),
+                'version':   port.get('version', ''),
+                'extrainfo': port.get('extrainfo', ''),
+            }
         return port_map
     
     def _detect_changes(self, current, previous):
@@ -157,36 +164,6 @@ class ScanDiffer:
         else:
             return 'critical'
     
-    def compare_with_history(self, current_scan, target):
-        """
-        Compare current scan with last saved scan for target.
-        
-        Args:
-            current_scan: Current scan results
-            target: Target identifier
-        
-        Returns:
-            dict: Differences or None if no history
-        """
-        # Try to load previous scan from database
-        try:
-            from core.database import Database
-            db = Database()
-            
-            history = db.get_scan_history(target=target, limit=1)
-            
-            if history and len(history) > 0:
-                prev_output = history[0].get('output_file')
-                if prev_output and os.path.exists(prev_output):
-                    previous_scan = self.fm.read_json(prev_output)
-                    return self.compare_scans(current_scan, previous_scan)
-        
-        except ImportError:
-            self.logger.debug("Database not available for history lookup")
-        except Exception as e:
-            self.logger.warning(f"Failed to load scan history: {e}")
-        
-        return None
     
     def generate_diff_report(self, diff, output_file=None):
         """

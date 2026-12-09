@@ -115,7 +115,7 @@ case "$1" in
         REPORT_ARGS=()
         [ -n "$REPORT_NAME" ] && REPORT_ARGS=(--name "$REPORT_NAME")
 
-        python3 -m tools.report_builder.cli \
+        python3 -m tools.cli report \
             "$INPUT_FILE" \
             --report-type "$REPORT_TYPE" \
             --formats "$FORMATS" \

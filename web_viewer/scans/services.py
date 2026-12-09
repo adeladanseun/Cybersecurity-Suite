@@ -9,12 +9,8 @@ import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from scans.models import Scan
-from results.models import PortResult, ScanResult, VulnerabilityResult
+from results.models import PortResult, ScanResult
 
-# Add parent directory to path for core modules
-# parent_dir = Path(__file__).resolve().parent.parent.parent
-# if str(parent_dir) not in sys.path:
-#     sys.path.insert(0, str(parent_dir))
 
 from django.utils import timezone
 from django.conf import settings
@@ -498,86 +494,124 @@ class ScanService:
 
     @classmethod
     def _process_results_to_db(cls, scan, results):
-        """Process scan results and save to database."""
-        try:
+        """
+        Ingest scan results into Django models. Idempotent — safe to re-run.
 
-            # Process ports
+        This is THE ingest path (T3#17). `ResultProcessor` in results/services.py
+        is gone. Handles both flat and nested (`port_scan` / `vulnerability_scan`)
+        result shapes.
+        """
+        from results.models import PortResult, ScanResult
+        from vulnerabilities.models import Vulnerability
+
+        try:
+            # ── Ports ────────────────────────────────────────────────────────
             ports = results.get("ports", [])
             if not ports and "port_scan" in results:
                 ports = results["port_scan"].get("ports", [])
 
             for port_data in ports:
-                if port_data.get("state") == "open":
-                    PortResult.objects.get_or_create(
-                        scan=scan,
-                        port=port_data.get("port"),
-                        protocol=port_data.get("protocol", "tcp"),
-                        defaults={
-                            "state": port_data.get("state", "open"),
-                            "service": port_data.get("service", ""),
-                            "product": port_data.get("product", ""),
-                            "version": port_data.get("version", ""),
-                            "extra_info": port_data.get("extrainfo", ""),
-                        },
-                    )
-
-            # Process summary as generic result
-            summary = results.get("summary")
-            if not summary and "port_scan" in results:
-                summary = results["port_scan"].get("summary")
-            if summary:
-                ScanResult.objects.create(
+                if port_data.get("state") != "open":
+                    continue
+                PortResult.objects.get_or_create(
                     scan=scan,
-                    result_type="info",
-                    severity="info",
-                    data={"summary": summary},
+                    port=port_data.get("port"),
+                    protocol=port_data.get("protocol", "tcp"),
+                    defaults={
+                        "state": port_data.get("state", "open"),
+                        "service": port_data.get("service", ""),
+                        "product": port_data.get("product", ""),
+                        "version": port_data.get("version", ""),
+                        "extra_info": port_data.get("extrainfo", ""),
+                    },
                 )
 
-            # Process vulnerabilities
+            # ── Vulnerabilities ──────────────────────────────────────────────
             vulns = results.get("vulnerabilities", [])
             if not vulns and "vulnerability_scan" in results:
                 vulns = results["vulnerability_scan"].get("vulnerabilities", [])
 
             for vuln_data in vulns:
-                VulnerabilityResult.objects.get_or_create(
+                cve_id = vuln_data.get("cve", vuln_data.get("cve_id", ""))
+                title = vuln_data.get(
+                    "title", vuln_data.get("description", "Unknown Vulnerability")
+                )
+                cvss = vuln_data.get("cvss_score") or vuln_data.get("cvss")
+
+                Vulnerability.objects.get_or_create(
                     scan=scan,
-                    cve_id=vuln_data.get("cve", vuln_data.get("cve_id", "")),
-                    title=vuln_data.get(
-                        "title", vuln_data.get("description", "Unknown Vulnerability")
-                    ),
+                    cve_id=cve_id,
+                    title=title,
                     defaults={
                         "description": vuln_data.get("description", ""),
                         "severity": vuln_data.get("severity", "medium"),
-                        "cvss_score": vuln_data.get("cvss_score") or vuln_data.get("cvss"),
+                        "cvss_score": cvss,
                         "affected_service": vuln_data.get(
                             "service", vuln_data.get("product", "")
                         ),
                         "port": vuln_data.get("port"),
                         "remediation": vuln_data.get("remediation", ""),
+                        "discovered_by": scan.initiated_by,
                     },
                 )
-            # Also create in vulnerability management app
-            from vulnerabilities.models import Vulnerability as VulnManagement
 
-            for vuln_data in vulns:
-                VulnManagement.objects.get_or_create(
+            # ── Summary ──────────────────────────────────────────────────────
+            summary = results.get("summary")
+            if not summary and "port_scan" in results:
+                summary = results["port_scan"].get("summary")
+            if summary:
+                ScanResult.objects.update_or_create(
                     scan=scan,
-                    cve_id=vuln_data.get('cve', vuln_data.get('cve_id', '')),
-                    title=vuln_data.get('title', vuln_data.get('description', 'Unknown Vulnerability')),
-                    defaults={
-                        'description': vuln_data.get('description', ''),
-                        'severity': vuln_data.get('severity', 'medium'),
-                        'cvss_score': vuln_data.get('cvss_score'),
-                        'affected_service': vuln_data.get('service', vuln_data.get('product', '')),
-                        'port': vuln_data.get('port'),
-                        'remediation': vuln_data.get('remediation', ''),
-                        'discovered_by': scan.initiated_by,
-                    }
+                    result_type="info",
+                    data={"summary": summary},
+                    defaults={"severity": "info"},
                 )
 
+            # ── Findings (T3#18 — was missing entirely) ─────────────────────
+            for finding in results.get("findings", []):
+                rtype = cls._normalize_result_type(finding.get("type", "info"))
+                severity = finding.get("severity", "info")
+                if severity not in dict(ScanResult.SEVERITY_CHOICES):
+                    severity = "info"
+
+                if not ScanResult.objects.filter(
+                    scan=scan, result_type=rtype, data=finding
+                ).exists():
+                    ScanResult.objects.create(
+                        scan=scan,
+                        result_type=rtype,
+                        severity=severity,
+                        data=finding,
+                    )
+
             cls.logger.info(
-                f"Results processed: {len(ports)} ports, {len(vulns)} vulnerabilities"
+                f"Results processed: {len(ports)} ports, "
+                f"{len(vulns)} vulnerabilities, "
+                f"{len(results.get('findings', []))} findings"
             )
 
         except Exception as e:
-            cls.logger.error(f"Failed to process results to DB: {e}")
+            cls.logger.error(f"Failed to process results to DB: {e}", exc_info=True)
+            raise
+
+
+    @staticmethod
+    def _normalize_result_type(raw):
+        """Map tool-specific finding types to ScanResult.RESULT_TYPE_CHOICES."""
+        mapping = {
+            "open_port": "port", "closed_port": "port",
+            "new_port": "port", "changed_port": "port", "port": "port",
+            "service": "service", "service_detection": "service",
+            "vulnerability": "vulnerability", "sql_injection": "vulnerability",
+            "xss": "vulnerability",
+            "missing_header": "web", "web": "web",
+            "dns": "dns",
+            "ssl": "ssl", "expired_certificate": "ssl",
+            "self_signed": "ssl", "weak_protocol": "ssl",
+            "info": "info",
+        }
+        return mapping.get((raw or "").lower(), "info")
+
+
+
+    

@@ -89,13 +89,13 @@ else
     ISSUES=$((ISSUES+1))
 fi
 
-# Database
-if [ -f "data/databases/cybersec_suite.sqlite" ]; then
-    DB_SIZE=$(du -h data/databases/cybersec_suite.sqlite | cut -f1)
+# Django database
+if [ -f "web_viewer/db.sqlite3" ]; then
+    DB_SIZE=$(du -h web_viewer/db.sqlite3 | cut -f1)
     print_success "Database: Found ($DB_SIZE)"
 else
-    print_error "Database: Not initialized"
-    ISSUES=$((ISSUES+1))
+    print_warning "Database: Not initialized (run migrations)"
+    WARNINGS=$((WARNINGS+1))
 fi
 
 echo ""

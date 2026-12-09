@@ -11,6 +11,7 @@ from django.db.models import Q, Count
 from django.views.generic import ListView, DetailView, CreateView, UpdateView
 from django.urls import reverse_lazy
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.views.decorators.csrf import csrf_protect
 from django.utils import timezone
 from django.db.models.functions import TruncMonth
 from django.core.cache import cache
@@ -323,12 +324,12 @@ def cve_search(request):
         search_type = request.GET.get("search_type", "service")
 
         # Add parent directory to path for core modules
-        import sys
-        from pathlib import Path
+        # import sys
+        # from pathlib import Path
 
-        parent_dir = Path(__file__).resolve().parent.parent.parent
-        if str(parent_dir) not in sys.path:
-            sys.path.insert(0, str(parent_dir))
+        # parent_dir = Path(__file__).resolve().parent.parent.parent
+        # if str(parent_dir) not in sys.path:
+        #     sys.path.insert(0, str(parent_dir))
 
         from tools.vuln_checker import CVELookup
 
@@ -387,11 +388,11 @@ def cred_check(request):
     if target:
         cache.set(rate_key, attempts + 1, timeout=15 * 60)
 
-        import sys
-        from pathlib import Path
-        parent_dir = Path(__file__).resolve().parent.parent.parent
-        if str(parent_dir) not in sys.path:
-            sys.path.insert(0, str(parent_dir))
+        # import sys
+        # from pathlib import Path
+        # parent_dir = Path(__file__).resolve().parent.parent.parent
+        # if str(parent_dir) not in sys.path:
+        #     sys.path.insert(0, str(parent_dir))
 
         from tools.exploitation import DefaultCredChecker
         checker = DefaultCredChecker()

@@ -164,25 +164,25 @@ class VulnerabilitySignalTests(BaseSignalTestCase):
             0,
         )
 
-    def test_results_vuln_does_not_notify(self):
-        """
-        Current behaviour: only `vulnerabilities.Vulnerability` has a signal
-        receiver; `results.VulnerabilityResult` is silent.
+    # def test_results_vuln_does_not_notify(self):
+    #     """
+    #     Current behaviour: only `vulnerabilities.Vulnerability` has a signal
+    #     receiver; `results.VulnerabilityResult` is silent.
 
-        Delete this test once #17 merges the two vuln models.
-        """
-        from notifications.models import Notification
-        from results.models import VulnerabilityResult
-        s = self._scan(status="completed")
-        VulnerabilityResult.objects.create(
-            scan=s, title="t", severity="critical", cve_id="CVE-TEST-4"
-        )
-        self.assertEqual(
-            Notification.objects.filter(
-                user=self.user, notification_type="vulnerability_found",
-            ).count(),
-            0,
-        )
+    #     Delete this test once #17 merges the two vuln models.
+    #     """
+    #     from notifications.models import Notification
+    #     from results.models import Vulnerability
+    #     s = self._scan(status="completed")
+    #     Vulnerability.objects.create(
+    #         scan=s, title="t", severity="critical", cve_id="CVE-TEST-4"
+    #     )
+    #     self.assertEqual(
+    #         Notification.objects.filter(
+    #             user=self.user, notification_type="vulnerability_found",
+    #         ).count(),
+    #         0,
+    #     )
 
 
 class NotificationFailureTests(BaseSignalTestCase):

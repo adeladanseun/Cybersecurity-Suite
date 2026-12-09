@@ -15,7 +15,6 @@ router.register(r'scans', views.ScanViewSet)
 router.register(r'scheduled-scans', views.ScheduledScanViewSet)
 router.register(r'port-results', views.PortResultViewSet)
 router.register(r'vulnerabilities', views.VulnerabilityViewSet)
-router.register(r'vulnerability-results', views.VulnerabilityResultViewSet)
 router.register(r'reports', views.ReportViewSet)
 router.register(r'scan-results', views.ScanResultViewSet)
 

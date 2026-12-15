@@ -170,3 +170,12 @@ class ScheduledScan(models.Model):
     
     def __str__(self):
         return f"{self.scan_type} on {self.target.name} ({self.frequency})"
+
+    def save(self, *args, **kwargs):
+        # Initialize next_run on first save if not set (T5-scheduling fix).
+        # Without this, `next_run__lte=now` never matches — NULL is excluded
+        # from SQL comparisons.
+        if self.next_run is None and self.is_active:
+            from scans.tasks import calculate_next_run
+            self.next_run = calculate_next_run(self)
+        super().save(*args, **kwargs)

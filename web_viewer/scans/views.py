@@ -253,16 +253,23 @@ def toggle_schedule(request, pk):
     """Toggle scheduled scan active status"""
     scheduled = get_object_or_404(ScheduledScan, pk=pk)
 
-    if not owned_by(request.user, scheduled, 'created_by'):
-        return HttpResponseForbidden("Not your scheduled scan.")
+    u = request.user
+    if not (u == scheduled.created_by or u.is_staff):
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Not your schedule.")
 
     scheduled.is_active = not scheduled.is_active
+    if scheduled.is_active:
+        # Recompute next_run so a re-activated schedule fires on its next
+        # scheduled time, not immediately (old next_run might be in the past).
+        from scans.tasks import calculate_next_run
+        scheduled.next_run = calculate_next_run(scheduled)
     scheduled.save()
-    
+
     status = 'activated' if scheduled.is_active else 'deactivated'
     messages.info(request, f'Scheduled scan {status}.')
-    
     return redirect('scans:schedule_list')
+
 
 @login_required
 def compare_scans(request):

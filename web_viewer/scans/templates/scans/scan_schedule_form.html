@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}Schedule a Scan{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Schedule a New Scan</h1>
+    <a href="{% url 'scans:schedule_list' %}" class="btn btn-secondary">Back to schedule</a>
+  </div>
+  {% crispy form %}
+</div>
+{% endblock %}

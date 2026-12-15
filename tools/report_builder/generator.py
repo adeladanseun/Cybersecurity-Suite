@@ -255,7 +255,7 @@ class ReportGenerator:
                 
                 return output_path
                 
-            except ImportError:
+            except (ImportError, OSError):
                 # Fall back to reportlab
                 try:
                     from reportlab.lib.pagesizes import letter

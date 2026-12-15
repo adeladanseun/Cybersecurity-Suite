@@ -323,13 +323,6 @@ def cve_search(request):
         query = request.GET.get("query")
         search_type = request.GET.get("search_type", "service")
 
-        # Add parent directory to path for core modules
-        # import sys
-        # from pathlib import Path
-
-        # parent_dir = Path(__file__).resolve().parent.parent.parent
-        # if str(parent_dir) not in sys.path:
-        #     sys.path.insert(0, str(parent_dir))
 
         from tools.vuln_checker import CVELookup
 

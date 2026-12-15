@@ -267,11 +267,6 @@ def toggle_schedule(request, pk):
 @login_required
 def compare_scans(request):
     """Compare two scans"""
-    # import sys
-    # from pathlib import Path
-    # parent_dir = Path(__file__).resolve().parent.parent.parent
-    # if str(parent_dir) not in sys.path:
-    #     sys.path.insert(0, str(parent_dir))
     
     from tools.port_scanner import ScanDiffer
     import json as json_module

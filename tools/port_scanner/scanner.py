@@ -24,8 +24,6 @@ from core.notifier import Notifier
 from core.exceptions import ScanError, ToolNotFoundError
 from core.progress import bar, spinner
 
-from .cli import _cli
-
 
 class PortScanner:
 
@@ -386,4 +384,5 @@ class PortScanner:
 
 
 if __name__ == "__main__":
+    from .cli import _cli
     sys.exit(_cli())

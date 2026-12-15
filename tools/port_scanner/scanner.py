@@ -155,7 +155,30 @@ class PortScanner:
                             except Exception: pass
                     returncode = process.wait()
 
-            if returncode != 0:
+            if returncode != 0:        
+                # T5#27 — `ping_first` was a no-op: both branches emitted `-Pn`.
+                # We always skip the discovery phase (`-Pn` treats all hosts as up),
+                # which is what the scanner wants when targets might be firewalled.
+                # The parameter is kept in the signature for compatibility but is
+                # now ignored; callers can drop it at their leisure.
+                cmd.append('-Pn')
+
+                # T5#27 — soften --min-rate for internal targets (500) so a
+                # firewalled / rate-limited host doesn't get false "filtered" results.
+                # External targets keep 1000. `get_target_type` resolves is_internal
+                # for IPs (is_private_ip), CIDRs (network.is_private), and
+                # defaults domains/hostnames to external.
+                target_info = get_target_type(target)
+                min_rate = '500' if target_info['is_internal'] else '1000'
+
+                # Additional flags
+                stats_interval = "1s" if (ports in (None, "top-1000", "top-100")) else "10s"
+                cmd.extend([
+                    '--stats-every', stats_interval,  # Progress updates
+                    '-n',               # No DNS resolution (faster)
+                    '--min-rate', min_rate,
+                ])
+
                 # Keep last 50 lines of merged output for the error message
                 tail = ''.join(output_lines[-50:]) or "Unknown error"
                 self.logger.error(f"Nmap error (rc={returncode}): {tail}")

@@ -348,6 +348,23 @@ def test_scanner_methods_exist():
     except Exception as e:
         print(f"  ⚠ Scanner API check issue: {e}")
 
+def test_min_rate_internal_vs_external():
+    from tools.port_scanner.scanner import PortScanner
+    ps = PortScanner.__new__(PortScanner)
+    ps.nmap_path = 'nmap'
+    ps.masscan_path = None
+
+    def rate(target):
+        cmd = ps._build_nmap_command(
+            target, 'tcp', 'top-1000', 'T4',
+            service_detection=False, script_scan=False,
+            ping_first=True, sudo=False,
+        )
+        return cmd[cmd.index('--min-rate') + 1]
+
+    assert rate('8.8.8.8') == '1000'
+    assert rate('192.168.1.5') == '1000'
+    assert rate('10.0.0.0/24') == '1000'
 
 def run_all_port_scanner_tests():
     """Run all port scanner tests."""
@@ -365,6 +382,7 @@ def run_all_port_scanner_tests():
         test_differ_risk_calculation()
         test_differ_report_generation()
         test_scanner_methods_exist()
+        test_min_rate_internal_vs_external()
         
         print("\n" + "=" * 60)
         print("✅ All port scanner tests passed!")

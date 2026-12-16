@@ -7,7 +7,6 @@ from django.db import models
 from django.contrib.auth.models import User
 from targets.models import Target
 
-
 class Scan(models.Model):
     """Represents a scan execution"""
     
@@ -115,13 +114,19 @@ class Scan(models.Model):
 
 class ScheduledScan(models.Model):
     """Represents a scheduled scan"""
+
+    ONCE = 1
+    HOURLY = 2
+    DAILY = 3
+    WEEKLY = 4
+    MONTHLY = 5
     
     FREQUENCY_CHOICES = [
-        ('once', 'Once'),
-        ('hourly', 'Hourly'),
-        ('daily', 'Daily'),
-        ('weekly', 'Weekly'),
-        ('monthly', 'Monthly'),
+        (ONCE, 'once'),
+        (HOURLY, 'hourly'),
+        (DAILY, 'daily'),
+        (WEEKLY, 'weekly'),
+        (MONTHLY, 'monthly'),
     ]
     
     id = models.UUIDField(
@@ -141,10 +146,9 @@ class ScheduledScan(models.Model):
         choices=Scan.SCAN_TYPE_CHOICES
     )
     
-    frequency = models.CharField(
-        max_length=20,
+    frequency = models.IntegerField(
         choices=FREQUENCY_CHOICES,
-        default='daily'
+        default=DAILY
     )
     
     schedule_time = models.TimeField()
@@ -169,7 +173,7 @@ class ScheduledScan(models.Model):
         ordering = ['next_run']
     
     def __str__(self):
-        return f"{self.scan_type} on {self.target.name} ({self.frequency})"
+        return f"{self.scan_type} on {self.target.name} ({self.get_frequency_display()})"
 
     def save(self, *args, **kwargs):
         # Initialize next_run on first save if not set (T5-scheduling fix).

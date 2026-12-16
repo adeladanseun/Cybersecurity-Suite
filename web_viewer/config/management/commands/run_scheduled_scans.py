@@ -7,6 +7,8 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from datetime import timedelta
 
+from scans.models import ScheduledScan
+
 
 class Command(BaseCommand):
     help = 'Run scheduled scans that are due'
@@ -55,13 +57,13 @@ class Command(BaseCommand):
         """Calculate next run time"""
         now = timezone.now()
         
-        if scheduled.frequency == 'hourly':
+        if scheduled.frequency == ScheduledScan.HOURLY:
             return now + timedelta(hours=1)
-        elif scheduled.frequency == 'daily':
+        elif scheduled.frequency == ScheduledScan.DAILY:
             return now + timedelta(days=1)
-        elif scheduled.frequency == 'weekly':
+        elif scheduled.frequency == ScheduledScan.WEEKLY:
             return now + timedelta(weeks=1)
-        elif scheduled.frequency == 'monthly':
+        elif scheduled.frequency == ScheduledScan.MONTHLY:
             return now + timedelta(days=30)
         else:
             return None

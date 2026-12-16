@@ -44,7 +44,7 @@ INSTALLED_APPS = [
     # Local apps
     'accounts',
     'targets',
-    'scans',
+    'scans.apps.ScansConfig',
     'results',
     'reports',
     'vulnerabilities',

@@ -18,6 +18,7 @@ import threading
 import time
 
 from django.apps import AppConfig
+from django.conf import settings
 
 
 class ScansConfig(AppConfig):
@@ -71,4 +72,4 @@ class ScansConfig(AppConfig):
                 check_scheduled_scans()
             except Exception as e:
                 logger.error(f"scheduler loop error: {e}", exc_info=True)
-            time.sleep(60)
+            time.sleep(settings.SCAN_SCHEDULING_DELAY_IN_SECONDS)

@@ -8,8 +8,9 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse, HttpResponseForbidden
 from django.db.models import Q
-from django.views.generic import ListView, DetailView, CreateView
+from django.views.generic import ListView, DetailView, CreateView, UpdateView
 from django.urls import reverse_lazy
+from django.views.decorators.http import require_POST
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.utils import timezone
 
@@ -232,7 +233,7 @@ class ScheduledScanListView(LoginRequiredMixin, ListView):
     owner_field = 'created_by'
     
     def get_queryset(self):
-        return super().get_queryset().filter(is_active=True)#ScheduledScan.objects.filter(is_active=True)
+        return super().get_queryset().order_by('-is_active', 'next_run')#ScheduledScan.objects.filter(is_active=True)
 
 
 class ScheduledScanCreateView(LoginRequiredMixin, CreateView):
@@ -247,29 +248,40 @@ class ScheduledScanCreateView(LoginRequiredMixin, CreateView):
         messages.success(self.request, 'Scan scheduled successfully.')
         return super().form_valid(form)
 
+class ScheduledScanUpdateView(LoginRequiredMixin, OwnerRequiredMixin, UpdateView):
+    model = ScheduledScan
+    form_class = ScheduledScanForm
+    template_name = 'scans/scan_schedule_form.html'
+    success_url = reverse_lazy('scans:schedule_list')
+    raise_exception = True
+
+    def test_func(self):
+        s = self.get_object()
+        return self.request.user == s.created_by or self.request.user.is_staff
+
+    def form_valid(self, form):
+        instance = form.instance
+        if instance.is_active:
+            from scans.tasks import calculate_next_run
+            instance.next_run = calculate_next_run(instance)
+        return super().form_valid(form)
+
 
 @login_required
+@require_POST
 def toggle_schedule(request, pk):
-    """Toggle scheduled scan active status"""
     scheduled = get_object_or_404(ScheduledScan, pk=pk)
-
     u = request.user
     if not (u == scheduled.created_by or u.is_staff):
-        from django.http import HttpResponseForbidden
         return HttpResponseForbidden("Not your schedule.")
-
     scheduled.is_active = not scheduled.is_active
     if scheduled.is_active:
-        # Recompute next_run so a re-activated schedule fires on its next
-        # scheduled time, not immediately (old next_run might be in the past).
         from scans.tasks import calculate_next_run
         scheduled.next_run = calculate_next_run(scheduled)
     scheduled.save()
-
     status = 'activated' if scheduled.is_active else 'deactivated'
     messages.info(request, f'Scheduled scan {status}.')
     return redirect('scans:schedule_list')
-
 
 @login_required
 def compare_scans(request):

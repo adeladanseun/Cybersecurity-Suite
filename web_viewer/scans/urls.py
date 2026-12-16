@@ -23,4 +23,5 @@ urlpatterns = [
     path('schedule/', views.ScheduledScanListView.as_view(), name='schedule_list'),
     path('schedule/new/', views.ScheduledScanCreateView.as_view(), name='schedule_create'),
     path('schedule/<uuid:pk>/toggle/', views.toggle_schedule, name='schedule_toggle'),
+    path('schedule/<uuid:pk>/edit/', views.ScheduledScanUpdateView.as_view(), name='schedule_edit'),
 ]

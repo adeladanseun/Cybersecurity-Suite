@@ -52,14 +52,23 @@
                                 {% endif %}
                             </td>
                             <td>
-                                <a href="{% url 'scans:schedule_toggle' scheduled.id %}" 
-                                   class="btn btn-sm btn-outline-{% if scheduled.is_active %}danger{% else %}success{% endif %}">
-                                    {% if scheduled.is_active %}
-                                        <i class="fas fa-pause"></i>
-                                    {% else %}
-                                        <i class="fas fa-play"></i>
-                                    {% endif %}
+                                <a href="{% url 'scans:schedule_edit' scheduled.id %}"
+                                   class="btn btn-sm btn-outline-primary"
+                                   title="Edit schedule">
+                                    <i class="fas fa-edit"></i>
                                 </a>
+                                <form method="post" action="{% url 'scans:schedule_toggle' scheduled.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-{% if scheduled.is_active %}danger{% else %}success{% endif %}"
+                                            title="{% if scheduled.is_active %}Pause{% else %}Activate{% endif %}">
+                                        {% if scheduled.is_active %}
+                                            <i class="fas fa-pause"></i>
+                                        {% else %}
+                                            <i class="fas fa-play"></i>
+                                        {% endif %}
+                                    </button>
+                                </form>
                             </td>
                         </tr>
                         {% empty %}

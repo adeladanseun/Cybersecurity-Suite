@@ -5,6 +5,7 @@ Using threading for now, can be migrated to Celery later
 
 from datetime import datetime, timedelta
 from django.utils import timezone
+from django.conf import settings
 
 from core.logger import get_logger
 from scans.models import ScheduledScan
@@ -21,10 +22,9 @@ def check_scheduled_scans():
     # Find scans that need to run
     scheduled_scans = ScheduledScan.objects.filter(
         is_active=True,
-        next_run__lte=now
+        next_run__lte=now + timedelta(seconds=settings.SCAN_SCHEDULING_DELAY_IN_SECONDS),
     )
 
-    print(f"{scheduled_scans.count()} scheduled scans found!")
     
     for scheduled in scheduled_scans:
         logger.info(f"Running scheduled scan: {scheduled}")

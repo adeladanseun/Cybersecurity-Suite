@@ -9,30 +9,51 @@ from targets.models import Target
 
 class Scan(models.Model):
     """Represents a scan execution"""
+
+    PORT_SCAN = 'port_scan'
+    FULL_PORT_SCAN = 'full_port_scan'
+    UDP_SCAN = 'udp_scan'
+    SERVICE_DETECTION = 'service_scan'
+    DNS_ENUMERATION = 'dns_enum'
+    SUBDOMAIN_DISCOVERY = 'subdomain_scan'
+    REVERSE_DNS_LOOKUP = 'reverse_dns'
+    ZONE_TRANSFER_TEST = 'zone_transfer'
+    DIRECTORY_BRUTE_FORCE = 'dir_buster'
+    TECHNOLOGY_FINGERPRINTING = 'tech_fingerprint'
+    WEB_VULNERABILITY_SCAN = 'web_vuln_scan'
+    PARAMETER_DISCOVERY = 'param_fuzzer'
+    VULNERABILITY_SCAN = 'vuln_scan'
+    SSL_TLS_SCAN = 'ssl_scan'
     
     SCAN_TYPE_CHOICES = [
-        ('port_scan', 'Port Scan'),
-        ('full_port_scan', 'Full Port Scan'),
-        ('udp_scan', 'UDP Scan'),
-        ('service_scan', 'Service Detection'),
-        ('dns_enum', 'DNS Enumeration'),
-        ('subdomain_scan', 'Subdomain Discovery'),
-        ('reverse_dns', 'Reverse DNS Lookup'),
-        ('zone_transfer', 'Zone Transfer Test'),
-        ('dir_buster', 'Directory Brute Force'),
-        ('tech_fingerprint', 'Technology Fingerprint'),
-        ('web_vuln_scan', 'Web Vulnerability Scan'),
-        ('param_fuzzer', 'Parameter Discovery'),
-        ('vuln_scan', 'Vulnerability Scan'),
-        ('ssl_scan', 'SSL/TLS Scan'),
+        (PORT_SCAN, 'Port Scan'),
+        (FULL_PORT_SCAN, 'Full Port Scan'),
+        (UDP_SCAN, 'UDP Scan'),
+        (SERVICE_DETECTION, 'Service Detection'),
+        (DNS_ENUMERATION, 'DNS Enumeration'),
+        (SUBDOMAIN_DISCOVERY, 'Subdomain Discovery'),
+        (REVERSE_DNS_LOOKUP, 'Reverse DNS Lookup'),
+        (ZONE_TRANSFER_TEST, 'Zone Transfer Test'),
+        (DIRECTORY_BRUTE_FORCE, 'Directory Brute Force'),
+        (TECHNOLOGY_FINGERPRINTING, 'Technology Fingerprint'),
+        (WEB_VULNERABILITY_SCAN, 'Web Vulnerability Scan'),
+        (PARAMETER_DISCOVERY, 'Parameter Discovery'),
+        (VULNERABILITY_SCAN, 'Vulnerability Scan'),
+        (SSL_TLS_SCAN, 'SSL/TLS Scan'),
     ]
+
+    PENDING = 'pending'
+    RUNNING = 'running'
+    COMPLETED = 'completed'
+    FAILED = 'failed'
+    CANCELLED = 'cancelled'
     
     STATUS_CHOICES = [
-        ('pending', 'Pending'),
-        ('running', 'Running'),
-        ('completed', 'Completed'),
-        ('failed', 'Failed'),
-        ('cancelled', 'Cancelled'),
+        (PENDING, 'Pending'),
+        (RUNNING, 'Running'),
+        (COMPLETED, 'Completed'),
+        (FAILED, 'Failed'),
+        (CANCELLED, 'Cancelled'),
     ]
     
     id = models.UUIDField(
@@ -55,7 +76,7 @@ class Scan(models.Model):
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default='pending'
+        default=PENDING
     )
     
     progress = models.IntegerField(default=0)
@@ -97,7 +118,7 @@ class Scan(models.Model):
     
     def is_active(self):
         """Check if scan is currently running"""
-        return self.status in ['pending', 'running']
+        return self.status in [PENDING, RUNNING]
     
     def get_duration_display(self):
         """Get formatted duration"""
@@ -122,11 +143,11 @@ class ScheduledScan(models.Model):
     MONTHLY = 5
     
     FREQUENCY_CHOICES = [
-        (ONCE, 'once'),
-        (HOURLY, 'hourly'),
-        (DAILY, 'daily'),
-        (WEEKLY, 'weekly'),
-        (MONTHLY, 'monthly'),
+        (ONCE, 'Once'),
+        (HOURLY, 'Hourly'),
+        (DAILY, 'Daily'),
+        (WEEKLY, 'Weekly'),
+        (MONTHLY, 'Monthly'),
     ]
     
     id = models.UUIDField(

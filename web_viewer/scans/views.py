@@ -54,9 +54,9 @@ class ScanListView(LoginRequiredMixin, OwnerScopedQuerysetMixin, ListView):
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['active_scans'] = Scan.objects.filter(status='running').count()
-        context['completed_scans'] = Scan.objects.filter(status='completed').count()
-        context['failed_scans'] = Scan.objects.filter(status='failed').count()
+        context['active_scans'] = Scan.objects.filter(status=Scan.RUNNING).count()
+        context['completed_scans'] = Scan.objects.filter(status=Scan.COMPLETED).count()
+        context['failed_scans'] = Scan.objects.filter(status=Scan.FAILED).count()
         context['scan_types'] = Scan.SCAN_TYPE_CHOICES
         context['statuses'] = Scan.STATUS_CHOICES
         return context
@@ -119,7 +119,7 @@ class ScanCreateView(LoginRequiredMixin, CreateView):
     
     def form_valid(self, form):
         form.instance.initiated_by = self.request.user
-        form.instance.status = 'pending'
+        form.instance.status = Scan.PENDING
         
         response = super().form_valid(form)
         
@@ -145,7 +145,7 @@ def quick_scan(request):
             scan = Scan.objects.create(
                 target=target,
                 scan_type=scan_type,
-                status='pending',
+                status=Scan.PENDING,
                 initiated_by=request.user
             )
             
@@ -213,7 +213,7 @@ def cancel_scan(request, pk):
     
     if request.method == 'POST':
         if scan.is_active():
-            scan.status = 'cancelled'
+            scan.status = Scan.CANCELLED
             scan.completed_at = timezone.now()
             scan.save()
             messages.warning(request, f'Scan on {scan.target.name} cancelled.')
@@ -331,7 +331,7 @@ def compare_scans(request):
             diff = differ.compare_scans(data1, data2)
     
     context = {
-        'scans': Scan.objects.select_related('target').filter(status='completed').order_by('-created_at')[:50],
+        'scans': Scan.objects.select_related('target').filter(status=Scan.COMPLETED).order_by('-created_at')[:50],
         'scan1': scan1,
         'scan2': scan2,
         'diff': diff,

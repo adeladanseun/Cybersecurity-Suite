@@ -99,33 +99,33 @@ class ScanService:
             scan.save()
 
             # Execute appropriate scan
-            if scan.scan_type == 'port_scan':
+            if scan.scan_type == Scan.PORT_SCAN:
                 results = cls._run_port_scan(scan)
-            elif scan.scan_type == 'full_port_scan':
+            elif scan.scan_type == Scan.FULL_PORT_SCAN:
                 results = cls._run_full_port_scan(scan)
-            elif scan.scan_type == 'udp_scan':
+            elif scan.scan_type == Scan.UDP_SCAN:
                 results = cls._run_udp_scan(scan)
-            elif scan.scan_type == 'service_scan':
+            elif scan.scan_type == Scan.SERVICE_DETECTION:
                 results = cls._run_service_scan(scan)
-            elif scan.scan_type == 'dns_enum':
+            elif scan.scan_type == Scan.DNS_ENUMERATION:
                 results = cls._run_dns_scan(scan)
-            elif scan.scan_type == 'subdomain_scan':
+            elif scan.scan_type == Scan.SUBDOMAIN_DISCOVERY:
                 results = cls._run_subdomain_scan(scan)
-            elif scan.scan_type == 'reverse_dns':
+            elif scan.scan_type == Scan.REVERSE_DNS_LOOKUP:
                 results = cls._run_reverse_dns(scan)
-            elif scan.scan_type == 'zone_transfer':
+            elif scan.scan_type == Scan.ZONE_TRANSFER_TEST:
                 results = cls._run_zone_transfer(scan)
-            elif scan.scan_type == 'dir_buster':
+            elif scan.scan_type == Scan.DIRECTORY_BRUTE_FORCE:
                 results = cls._run_dir_buster(scan)
-            elif scan.scan_type == 'tech_fingerprint':
+            elif scan.scan_type == Scan.TECHNOLOGY_FINGERPRINTING:
                 results = cls._run_tech_fingerprint(scan)
-            elif scan.scan_type == 'web_vuln_scan':
+            elif scan.scan_type == Scan.WEB_VULNERABILITY_SCAN:
                 results = cls._run_web_vuln_scan(scan)
-            elif scan.scan_type == 'param_fuzzer':
+            elif scan.scan_type == Scan.PARAMETER_DISCOVERY:
                 results = cls._run_param_fuzzer(scan)
-            elif scan.scan_type == 'vuln_scan':
+            elif scan.scan_type == Scan.VULNERABILITY_SCAN:
                 results = cls._run_vuln_scan(scan)
-            elif scan.scan_type == 'ssl_scan':
+            elif scan.scan_type == Scan.SSL_TLS_SCAN:
                 results = cls._run_ssl_scan(scan)
             else:
                 results = cls._run_default_scan(scan)
@@ -135,7 +135,7 @@ class ScanService:
                 cls._save_results(scan, results)
 
             # Update scan status
-            scan.status = "completed"
+            scan.status = Scan.COMPLETED
             scan.progress = 100
             scan.completed_at = timezone.now()
             scan.duration = scan.completed_at - scan.started_at
@@ -151,7 +151,7 @@ class ScanService:
 
             try:
                 scan = Scan.objects.get(id=scan_id)
-                scan.status = "failed"
+                scan.status = Scan.FAILED
                 scan.error_message = str(e)
                 scan.completed_at = timezone.now()
                 scan.save()
